@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DS0-DS9 复杂度复习总表</title>
+  <style>
+    :root {
+      --ink: #17324d;
+      --muted: #5d7287;
+      --line: #d9e5f0;
+      --soft: #f5f9fd;
+      --soft-2: #edf4fb;
+      --accent: #2563eb;
+      --accent-2: #0f766e;
+      --warn: #b45309;
+      --page-w: 210mm;
+      --page-h: 297mm;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+      color: var(--ink);
+      background: #cfd9e6;
+      line-height: 1.55;
+    }
+
+    .page {
+      width: var(--page-w);
+      min-height: var(--page-h);
+      margin: 14px auto;
+      background: #fff;
+      padding: 16mm 15mm 14mm;
+      box-shadow: 0 10px 30px rgba(12, 35, 64, 0.15);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .page::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 8mm;
+      background: linear-gradient(90deg, #1d4ed8, #0f766e);
+    }
+
+    .cover {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 18px;
+      padding-top: 30mm;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      padding: 6px 12px;
+      background: #e8f0ff;
+      color: var(--accent);
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      width: fit-content;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 32px;
+      line-height: 1.15;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      font-size: 18px;
+      color: var(--muted);
+      max-width: 150mm;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    .card, .mini-card {
+      background: linear-gradient(180deg, var(--soft), #ffffff);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .card {
+      padding: 16px 18px;
+    }
+
+    .mini-card {
+      padding: 14px 16px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .stat-num {
+      font-size: 30px;
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+
+    h2 {
+      font-size: 20px;
+      margin: 0 0 10px;
+    }
+
+    h3 {
+      font-size: 16px;
+      margin: 0 0 8px;
+    }
+
+    .lead-list,
+    .compact-list {
+      margin: 0;
+      padding-left: 18px;
+    }
+
+    .lead-list li,
+    .compact-list li {
+      margin: 6px 0;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .section-note {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 12px;
+    }
+
+    th, td {
+      border: 1px solid var(--line);
+      padding: 7px 8px;
+      vertical-align: top;
+      word-break: break-word;
+    }
+
+    th {
+      background: var(--soft-2);
+      font-weight: 700;
+      text-align: left;
+    }
+
+    .tight td, .tight th {
+      padding: 6px 7px;
+      font-size: 11.6px;
+    }
+
+    .formula {
+      font-family: "Cambria Math", "Times New Roman", serif;
+      white-space: nowrap;
+      font-weight: 700;
+      color: #0f3f78;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .tag {
+      display: inline-block;
+      margin-right: 6px;
+      margin-bottom: 6px;
+      padding: 3px 8px;
+      background: #eef6ff;
+      border: 1px solid #cfe0f7;
+      border-radius: 999px;
+      color: #1d4ed8;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .memory-box {
+      border-left: 4px solid var(--accent-2);
+      background: #f3fbfa;
+      padding: 10px 12px;
+      border-radius: 0 8px 8px 0;
+      margin-top: 10px;
+      font-size: 12.5px;
+    }
+
+    .quote {
+      border-left: 4px solid var(--warn);
+      background: #fff7ed;
+      padding: 10px 12px;
+      border-radius: 0 8px 8px 0;
+      font-size: 12.5px;
+    }
+
+    .footer {
+      position: absolute;
+      left: 15mm;
+      right: 15mm;
+      bottom: 8mm;
+      display: flex;
+      justify-content: space-between;
+      color: #6b7f93;
+      font-size: 11px;
+    }
+
+    .small {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .mt-8 { margin-top: 8px; }
+    .mt-12 { margin-top: 12px; }
+    .mt-14 { margin-top: 14px; }
+    .mt-16 { margin-top: 16px; }
+
+    @page {
+      size: A4;
+      margin: 0;
+    }
+
+    @media print {
+      body {
+        background: #fff;
+      }
+
+      .page {
+        margin: 0;
+        box-shadow: none;
+        page-break-after: always;
+      }
+
+      .page:last-child {
+        page-break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <section class="page cover">
+    <span class="eyebrow">数据结构期末复习讲义</span>
+    <h1>DS0-DS9 复杂度复习总表</h1>
+    <div class="subtitle">
+      覆盖线性表、栈队列、串、树、图、查找、排序。重点帮你同时记住三件事：<b>算法是干什么的</b>、<b>时间空间复杂度是多少</b>、<b>该怎么背</b>。
+    </div>
+
+    <div class="hero-grid">
+      <div class="card">
+        <h2>这份讲义怎么用</h2>
+        <ul class="lead-list">
+          <li>先看总表，建立全局印象。</li>
+          <li>再看“功能回忆表”，想起每个算法到底解决什么问题。</li>
+          <li>最后背“记忆口诀”和“秒判复杂度规则”。</li>
+        </ul>
+        <div class="memory-box">
+          你真正要记住的不是一串公式，而是：<b>这个算法在做什么动作</b>。动作一旦记住，复杂度往往就自然出来了。
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="mini-card">
+          <div class="stat-num">34+</div>
+          <div>核心算法 / 操作</div>
+        </div>
+        <div class="mini-card">
+          <div class="stat-num">6</div>
+          <div>大模块串联记忆</div>
+        </div>
+        <div class="mini-card">
+          <div class="stat-num">4</div>
+          <div>高频复杂度层级</div>
+        </div>
+        <div class="mini-card">
+          <div class="stat-num">1</div>
+          <div>份临考速背材料</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="quote mt-16">
+      最常考的复杂度层级：<span class="formula">O(1)</span>、<span class="formula">O(n)</span>、<span class="formula">O(log n)</span>、<span class="formula">O(n^2)</span>、<span class="formula">O(n log n)</span>、<span class="formula">O(n^3)</span>。
+    </div>
+
+    <div class="footer">
+      <span>课程复习资料</span>
+      <span>第 1 页</span>
+    </div>
+  </section>
+
+  <section class="page">
+    <div class="section-head">
+      <h2>一、复杂度总表（上）</h2>
+      <div class="section-note">线性表 / 栈队列 / 串 / 稀疏矩阵</div>
+    </div>
+
+    <table class="tight">
+      <thead>
+        <tr>
+          <th style="width: 11%;">模块</th>
+          <th style="width: 24%;">算法</th>
+          <th style="width: 18%;">时间复杂度</th>
+          <th style="width: 15%;">空间复杂度</th>
+          <th>怎么记</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>线性表</td>
+          <td>顺序表按位取值</td>
+          <td class="formula">O(1)</td>
+          <td class="formula">O(1)</td>
+          <td>数组支持随机访问，直接定位。</td>
+        </tr>
+        <tr>
+          <td>线性表</td>
+          <td>顺序表按值查找</td>
+          <td class="formula">O(n)</td>
+          <td class="formula">O(1)</td>
+          <td>从头到尾一个个比较。</td>
+        </tr>
+        <tr>
+          <td>线性表</td>
+          <td>顺序表插入 / 删除</td>
+          <td class="formula">O(n)</td>
+          <td class="formula">O(1)</td>
+          <td>插删后需要整体移动元素。</td>
+        </tr>
+        <tr>
+          <td>线性表</td>
+          <td>链表查找 / 按位取值</td>
+          <td class="formula">O(n)</td>
+          <td class="formula">O(1)</td>
+          <td>链表不能跳着找，只能顺着指针走。</td>
+        </tr>
+        <tr>
+          <td>线性表</td>
+          <td>链表插入 / 删除</td>
+          <td class="formula">O(n)</td>
+          <td class="formula">O(1)</td>
+          <td>真正改链很快，但前提是先找到位置。</td>
+        </tr>
+        <tr>
+          <td>线性表</td>
+          <td>头插法建链表</td>
+          <td class="formula">O(n)</td>
+          <td class="formula">O(n)</td>
+          <td>每个元素建一个新结点，处理一次。</td>
+        </tr>
+        <tr>
+          <td>栈队列</td>
+          <td>顺序栈 / 链栈入栈出栈</td>
+          <td class="formula">O(1)</td>
+          <td class="formula">O(1)</td>
+          <td>都只操作栈顶。</td>
+        </tr>
+        <tr>
+          <td>栈队列</td>
+          <td>链队列 / 循环队列入队出队</td>
+          <td class="formula">O(1)</td>
+          <td class="formula">O(1)</td>
+          <td>本质上只改 front / rear。</td>
+        </tr>
+        <tr>
+          <td>栈队列</td>
+          <td>括号匹配 / 回文 / 表达式求值</td>
+          <td class="formula">O(n)</td>
+          <td class="formula">O(n)</td>
+          <td>扫描一遍，字符或操作数最多进出栈一次。</td>
+        </tr>
+        <tr>
+          <td>串</td>
+          <td>朴素模式匹配 BF</td>
+          <td class="formula">O(mn)</td>
+          <td class="formula">O(1)</td>
+          <td>失配后主串回退，模式串重来。</td>
+        </tr>
+        <tr>
+          <td>串</td>
+          <td>求 next 数组</td>
+          <td class="formula">O(m)</td>
+          <td class="formula">O(m)</td>
+          <td>对模式串预处理一遍。</td>
+        </tr>
+        <tr>
+          <td>串</td>
+          <td>KMP 匹配</td>
+          <td class="formula">O(m+n)</td>
+          <td class="formula">O(m)</td>
+          <td>主串不回退，快在复用失配信息。</td>
+        </tr>
+        <tr>
+          <td>稀疏矩阵</td>
+          <td>普通三元组转置</td>
+          <td class="formula">O(tu·n)</td>
+          <td class="formula">O(1)</td>
+          <td>每一列都去扫全部非零元。</td>
+        </tr>
+        <tr>
+          <td>稀疏矩阵</td>
+          <td>快速转置</td>
+          <td class="formula">O(tu+n)</td>
+          <td class="formula">O(n)</td>
+          <td>先用 num[] 计数，再用 cpot[] 定位。</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="grid-2 mt-14">
+      <div class="card">
+        <h3>这一页该怎么背</h3>
+        <div class="tag">数组</div><div class="tag">链表</div><div class="tag">栈</div><div class="tag">KMP</div>
+        <ul class="compact-list">
+          <li>顺序表：<b>查快改慢</b>。</li>
+          <li>链表：<b>查慢改灵活</b>。</li>
+          <li>栈队列基本操作：只动一头或两个指针，基本都是 <span class="formula">O(1)</span>。</li>
+          <li>KMP：核心一句话，<b>主串不回退</b>。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>压缩口诀</h3>
+        <ul class="compact-list">
+          <li>数组能跳着取，链表只能顺着走。</li>
+          <li>栈和队列，基本操作动指针。</li>
+          <li>朴素匹配老回头，KMP 主串不倒走。</li>
+          <li>普通转置按列扫，快转置先统计后定位。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span>复杂度总表（上）</span>
+      <span>第 2 页</span>
+    </div>
+  </section>
+
+  <section class="page">
+    <div class="section-head">
+      <h2>二、复杂度总表（下）</h2>
+      <div class="section-note">树 / 图 / 查找 / 排序</div>
+    </div>
+
+    <table class="tight">
+      <thead>
+        <tr>
+          <th style="width: 11%;">模块</th>
+          <th style="width: 24%;">算法</th>
+          <th style="width: 18%;">时间复杂度</th>
+          <th style="width: 15%;">空间复杂度</th>
+          <th>怎么记</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>树</td>
+          <td>先序 / 中序 / 后序遍历</td>
+          <td class="formula">O(n)</td>
+          <td class="formula">O(h)</td>
+          <td>每个结点访问一次，递归深度取决于树高。</td>
+        </tr>
+        <tr>
+          <td>树</td>
+          <td>层序遍历</td>
+          <td class="formula">O(n)</td>
+          <td class="formula">O(n)</td>
+          <td>每个结点进队出队一次。</td>
+        </tr>
+        <tr>
+          <td>树</td>
+          <td>线索化二叉树</td>
+          <td class="formula">O(n)</td>
+          <td class="formula">O(h)</td>
+          <td>本质仍是一次遍历。</td>
+        </tr>
+        <tr>
+          <td>树</td>
+          <td>Huffman 树构造</td>
+          <td class="formula">O(n^2)</td>
+          <td class="formula">O(n)</td>
+          <td>反复选两个最小权值结点。</td>
+        </tr>
+        <tr>
+          <td>树</td>
+          <td>二叉排序树查找 / 插入 / 删除</td>
+          <td>平均 <span class="formula">O(log n)</span><br>最坏 <span class="formula">O(n)</span></td>
+          <td class="formula">O(h)</td>
+          <td>快慢不看结点总数，主要看树高。</td>
+        </tr>
+        <tr>
+          <td>图</td>
+          <td>邻接矩阵存储</td>
+          <td class="formula">O(n^2)</td>
+          <td class="formula">O(n^2)</td>
+          <td>二维矩阵记录点与点关系。</td>
+        </tr>
+        <tr>
+          <td>图</td>
+          <td>邻接表存储</td>
+          <td class="formula">O(n+e)</td>
+          <td class="formula">O(n+e)</td>
+          <td>顶点表加边结点。</td>
+        </tr>
+        <tr>
+          <td>图</td>
+          <td>DFS / BFS（邻接表）</td>
+          <td class="formula">O(n+e)</td>
+          <td class="formula">O(n)</td>
+          <td>每个顶点和每条边至多处理一次。</td>
+        </tr>
+        <tr>
+          <td>图</td>
+          <td>DFS / BFS（邻接矩阵）</td>
+          <td class="formula">O(n^2)</td>
+          <td class="formula">O(n)</td>
+          <td>每次找邻接点都得扫整行。</td>
+        </tr>
+        <tr>
+          <td>图</td>
+          <td>Prim</td>
+          <td class="formula">O(n^2)</td>
+          <td class="formula">O(n)</td>
+          <td>每轮找一个离生成树最近的新顶点。</td>
+        </tr>
+        <tr>
+          <td>图</td>
+          <td>Kruskal</td>
+          <td class="formula">O(e log e)</td>
+          <td class="formula">O(n)</td>
+          <td>先按边排序，再判是否成环。</td>
+        </tr>
+        <tr>
+          <td>图</td>
+          <td>拓扑排序</td>
+          <td class="formula">O(n+e)</td>
+          <td class="formula">O(n)</td>
+          <td>入度为 0 的点依次输出并删边。</td>
+        </tr>
+        <tr>
+          <td>图</td>
+          <td>关键路径</td>
+          <td class="formula">O(n+e)</td>
+          <td class="formula">O(n)</td>
+          <td>拓扑排序基础上做正逆推。</td>
+        </tr>
+        <tr>
+          <td>图</td>
+          <td>Dijkstra</td>
+          <td class="formula">O(n^2)</td>
+          <td class="formula">O(n)</td>
+          <td>单源最短路，集合 S 逐步扩张。</td>
+        </tr>
+        <tr>
+          <td>图</td>
+          <td>Floyd</td>
+          <td class="formula">O(n^3)</td>
+          <td class="formula">O(n^2)</td>
+          <td>每个点都试着当中转站。</td>
+        </tr>
+        <tr>
+          <td>查找</td>
+          <td>顺序查找</td>
+          <td class="formula">O(n)</td>
+          <td class="formula">O(1)</td>
+          <td>从头比到尾。</td>
+        </tr>
+        <tr>
+          <td>查找</td>
+          <td>折半查找</td>
+          <td class="formula">O(log n)</td>
+          <td class="formula">O(1)</td>
+          <td>每次把区间砍一半。</td>
+        </tr>
+        <tr>
+          <td>查找</td>
+          <td>分块查找</td>
+          <td>约 <span class="formula">O(√n)</span></td>
+          <td>约 <span class="formula">O(√n)</span></td>
+          <td>先找块，再在块内顺序查找。</td>
+        </tr>
+        <tr>
+          <td>查找</td>
+          <td>哈希查找</td>
+          <td>平均 <span class="formula">O(1)</span></td>
+          <td class="formula">O(m)</td>
+          <td>先算地址，理想情况下不必大量比较。</td>
+        </tr>
+        <tr>
+          <td>排序</td>
+          <td>插入 / 冒泡 / 选择</td>
+          <td class="formula">O(n^2)</td>
+          <td class="formula">O(1)</td>
+          <td>简单排序三兄弟，平均都平方级。</td>
+        </tr>
+        <tr>
+          <td>排序</td>
+          <td>快速排序</td>
+          <td>平均 <span class="formula">O(n log n)</span><br>最坏 <span class="formula">O(n^2)</span></td>
+          <td>平均 <span class="formula">O(log n)</span></td>
+          <td>分区递归，平均很快。</td>
+        </tr>
+        <tr>
+          <td>排序</td>
+          <td>堆排序</td>
+          <td class="formula">O(n log n)</td>
+          <td class="formula">O(1)</td>
+          <td>总从堆顶取最大或最小。</td>
+        </tr>
+        <tr>
+          <td>排序</td>
+          <td>归并排序</td>
+          <td class="formula">O(n log n)</td>
+          <td class="formula">O(n)</td>
+          <td>分成两半排好，再合并。</td>
+        </tr>
+        <tr>
+          <td>排序</td>
+          <td>基数排序</td>
+          <td class="formula">O(d(n+rd))</td>
+          <td>课件常记 <span class="formula">O(rd)</span></td>
+          <td>不比大小，按位分配和收集。</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="memory-box mt-14">
+      <b>图论背法：</b> 矩阵常见 <span class="formula">O(n^2)</span>，邻接表常见 <span class="formula">O(n+e)</span>。  
+      <b>排序背法：</b> 插冒选平方天，快堆归对数乘 n。
+    </div>
+
+    <div class="footer">
+      <span>复杂度总表（下）</span>
+      <span>第 3 页</span>
+    </div>
+  </section>
+
+  <section class="page">
+    <div class="section-head">
+      <h2>三、功能回忆表：每个算法到底是干什么的</h2>
+      <div class="section-note">把“名字”和“用途”绑定起来，最适合防遗忘</div>
+    </div>
+
+    <table class="tight">
+      <thead>
+        <tr>
+          <th style="width: 22%;">算法</th>
+          <th style="width: 39%;">它到底干什么</th>
+          <th>你该怎么联想</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>顺序表插入 / 删除</td><td>在线性表里加元素、删元素。</td><td>数组里元素要腾位置、补位置。</td></tr>
+        <tr><td>链表插入 / 删除</td><td>通过修改指针关系完成增删。</td><td>不搬数据，改前后连接。</td></tr>
+        <tr><td>栈</td><td>处理后进先出的场景。</td><td>像一摞盘子，只能从上面拿。</td></tr>
+        <tr><td>队列</td><td>处理先进先出的场景。</td><td>像排队买饭，先来的先走。</td></tr>
+        <tr><td>括号匹配</td><td>检查括号是否成对且嵌套合法。</td><td>左括号先进栈，右括号来找对象。</td></tr>
+        <tr><td>表达式求值</td><td>把算式真正算出结果。</td><td>一个栈放数，一个栈放运算符。</td></tr>
+        <tr><td>BF</td><td>在主串中查找模式串出现的位置。</td><td>从某位置不行，就换下一个重新比。</td></tr>
+        <tr><td>KMP</td><td>更高效地做字符串匹配。</td><td>失配后利用 next 数组，不让主串回头。</td></tr>
+        <tr><td>普通转置</td><td>把稀疏矩阵的行列互换。</td><td>非零元 \((i,j)\) 变成 \((j,i)\)。</td></tr>
+        <tr><td>快速转置</td><td>更快完成三元组表转置。</td><td>先数每列多少个，再算每列起始位置。</td></tr>
+        <tr><td>先序遍历</td><td>按“根左右”访问二叉树。</td><td>先看自己，再看左，再看右。</td></tr>
+        <tr><td>中序遍历</td><td>按“左根右”访问二叉树。</td><td>根夹在中间，BST 中会得到有序序列。</td></tr>
+        <tr><td>后序遍历</td><td>按“左右根”访问二叉树。</td><td>孩子全处理完，最后处理自己。</td></tr>
+        <tr><td>层序遍历</td><td>一层一层访问树结点。</td><td>像水位线从上往下扫。</td></tr>
+        <tr><td>线索二叉树</td><td>利用空指针保存前驱后继，方便遍历。</td><td>让空链域也变成“路标”。</td></tr>
+        <tr><td>Huffman 树</td><td>构造带权路径长度最短的二叉树。</td><td>频率越高的字符离根越近，编码越短。</td></tr>
+        <tr><td>二叉排序树 BST</td><td>支持动态查找、插入、删除。</td><td>左小右大。</td></tr>
+        <tr><td>DFS</td><td>把图尽量沿一条路走到底。</td><td>钻胡同。</td></tr>
+        <tr><td>BFS</td><td>把图按层扩展访问。</td><td>水波一圈圈扩散。</td></tr>
+        <tr><td>Prim</td><td>从一个点出发构造最小生成树。</td><td>树一点点往外长。</td></tr>
+        <tr><td>Kruskal</td><td>从最小边开始构造最小生成树。</td><td>先挑便宜边，只要不成环就收下。</td></tr>
+        <tr><td>拓扑排序</td><td>给有依赖关系的任务排合法顺序。</td><td>没前置课的先学。</td></tr>
+        <tr><td>关键路径</td><td>求工程最短完工时间与关键活动。</td><td>找最长工期链，谁拖它谁关键。</td></tr>
+        <tr><td>Dijkstra</td><td>求一个源点到其余各点的最短路。</td><td>从起点向外扩张最近点集合。</td></tr>
+        <tr><td>Floyd</td><td>求任意两点之间的最短路。</td><td>让每个点都试当中转站。</td></tr>
+        <tr><td>顺序查找</td><td>线性表中逐个查关键字。</td><td>最朴素，但通用。</td></tr>
+        <tr><td>折半查找</td><td>有序表中快速查找。</td><td>每次看中间，排除一半。</td></tr>
+        <tr><td>分块查找</td><td>介于顺查和折半之间的折中方法。</td><td>先查索引块，再进块内顺找。</td></tr>
+        <tr><td>哈希查找</td><td>通过哈希函数直接定位记录地址。</td><td>先算门牌号，再去取。</td></tr>
+        <tr><td>插入排序</td><td>把新元素插入前面已经有序的部分。</td><td>像打扑克牌理牌。</td></tr>
+        <tr><td>冒泡排序</td><td>通过相邻交换把大元素往后送。</td><td>大泡泡往上浮。</td></tr>
+        <tr><td>选择排序</td><td>每趟选最小的放到前面。</td><td>每轮挑一个冠军。</td></tr>
+        <tr><td>快速排序</td><td>按枢轴分成左右两部分分别排。</td><td>一刀分区。</td></tr>
+        <tr><td>堆排序</td><td>利用堆顶快速选最大或最小元素。</td><td>冠军总在堆顶。</td></tr>
+        <tr><td>归并排序</td><td>把两个有序段合成一个有序段。</td><td>先拆开，再合起来。</td></tr>
+        <tr><td>基数排序</td><td>按位分配和收集完成排序。</td><td>个位、十位、百位一轮轮排。</td></tr>
+      </tbody>
+    </table>
+
+    <div class="footer">
+      <span>功能回忆表</span>
+      <span>第 4 页</span>
+    </div>
+  </section>
+
+  <section class="page">
+    <div class="section-head">
+      <h2>四、怎么记得住：口诀 + 秒判规则</h2>
+      <div class="section-note">最后冲刺最有用的一页</div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>高频口诀</h3>
+        <ul class="compact-list">
+          <li><b>顺序表查快改慢，链表查慢改灵活。</b></li>
+          <li><b>栈和队列基本操作，动指针就是 O(1)。</b></li>
+          <li><b>朴素匹配老回头，KMP 主串不倒走。</b></li>
+          <li><b>树的遍历一遍过，BST 快慢看树高。</b></li>
+          <li><b>矩阵看点平方，链表看点加边。</b></li>
+          <li><b>插冒选，平方天；快堆归，对数乘 n。</b></li>
+          <li><b>快排平均最快，归并最稳，堆排最省空间。</b></li>
+          <li><b>哈希理想常数级，冲突一多就变慢。</b></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>复杂度秒判 5 步法</h3>
+        <ol class="compact-list">
+          <li>先看循环层数：一层 <span class="formula">O(n)</span>，两层 <span class="formula">O(n^2)</span>，三层 <span class="formula">O(n^3)</span>。</li>
+          <li>再看会不会“每次砍半”：会就是 <span class="formula">O(log n)</span>。</li>
+          <li>若每个元素只处理一次，常是 <span class="formula">O(n)</span>。</li>
+          <li>若是分治，常见 <span class="formula">O(n log n)</span>。</li>
+          <li>空间看有没有辅助数组、栈、队列、递归深度。</li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="grid-2 mt-12">
+      <div class="card">
+        <h3>最该死记的 16 个结论</h3>
+        <ul class="compact-list">
+          <li>顺序查找 <span class="formula">O(n)</span></li>
+          <li>折半查找 <span class="formula">O(log n)</span></li>
+          <li>哈希查找平均 <span class="formula">O(1)</span></li>
+          <li>顺序表插删 <span class="formula">O(n)</span></li>
+          <li>链表查找 <span class="formula">O(n)</span></li>
+          <li>栈 / 队列基本操作 <span class="formula">O(1)</span></li>
+          <li>BF <span class="formula">O(mn)</span></li>
+          <li>KMP <span class="formula">O(m+n)</span></li>
+          <li>树遍历 <span class="formula">O(n)</span></li>
+          <li>DFS / BFS（邻接表）<span class="formula">O(n+e)</span></li>
+          <li>Prim <span class="formula">O(n^2)</span></li>
+          <li>拓扑排序 <span class="formula">O(n+e)</span></li>
+          <li>Dijkstra <span class="formula">O(n^2)</span></li>
+          <li>Floyd <span class="formula">O(n^3)</span></li>
+          <li>快排平均 <span class="formula">O(n log n)</span></li>
+          <li>堆排 / 归并 <span class="formula">O(n log n)</span></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>全课 6 组串联记忆</h3>
+        <ul class="compact-list">
+          <li><b>线性结构：</b> 顺序表、链表、栈、队列</li>
+          <li><b>串：</b> BF、KMP</li>
+          <li><b>树：</b> 遍历、线索树、Huffman、BST</li>
+          <li><b>图遍历：</b> DFS、BFS</li>
+          <li><b>图应用：</b> Prim、Kruskal、拓扑、关键路径、最短路</li>
+          <li><b>查找排序：</b> 顺查、折半、哈希；插冒选、快堆归、基数</li>
+        </ul>
+        <div class="memory-box">
+          真正的顺序应该是：<b>先知道它干什么，再记复杂度，最后记特殊点。</b>  
+          这样最不容易忘，也最适合考试现场回忆。
+        </div>
+      </div>
+    </div>
+
+    <div class="quote mt-16">
+      临考前只剩 10 分钟时，请优先复习：<b>功能回忆表</b>、<b>排序复杂度</b>、<b>图算法对应关系</b>、<b>KMP / 快速转置 / Dijkstra / Floyd</b>。
+    </div>
+
+    <div class="footer">
+      <span>口诀与秒判规则</span>
+      <span>第 5 页</span>
+    </div>
+  </section>
+</body>
+</html>

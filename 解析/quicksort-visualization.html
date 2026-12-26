@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>快速排序可视化</title>
+  <style>
+    :root {
+      --bg: #f6efe6;
+      --paper: #fffaf2;
+      --line: #d8c9b7;
+      --ink: #231d18;
+      --muted: #6e655c;
+      --blue: #2563eb;
+      --green: #15803d;
+      --red: #dc2626;
+      --amber: #b45309;
+      --violet: #7c3aed;
+      --soft-blue: #dbeafe;
+      --soft-green: #dcfce7;
+      --soft-red: #fee2e2;
+      --soft-amber: #fff7db;
+      --bar: #93c5fd;
+      --bar-done: #86efac;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+    }
+
+    main {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    h1 {
+      margin: 0 0 14px;
+      font-size: 32px;
+      font-weight: 800;
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: minmax(280px, 420px) repeat(5, auto);
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    input {
+      width: 100%;
+      height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 0 12px;
+      font-size: 16px;
+      background: #fff;
+    }
+
+    button {
+      height: 42px;
+      border: 0;
+      border-radius: 6px;
+      background: var(--ink);
+      color: #fff;
+      padding: 0 16px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #786b5f;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 14px 16px;
+      min-height: 92px;
+    }
+
+    .card b {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .card span {
+      font-size: 24px;
+      font-weight: 800;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 18px;
+    }
+
+    .explain {
+      border-left: 5px solid var(--blue);
+      background: #fff;
+      border-radius: 6px;
+      padding: 14px 16px;
+      font-size: 18px;
+      line-height: 1.75;
+      min-height: 176px;
+      margin-bottom: 16px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .box {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+    }
+
+    .b-range { background: var(--soft-blue); }
+    .b-pivot { background: var(--soft-amber); }
+    .b-pointer { background: var(--soft-red); }
+    .b-done { background: var(--soft-green); }
+
+    .bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      min-height: 340px;
+      padding: 16px 10px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      margin-bottom: 16px;
+    }
+
+    .bar-wrap {
+      flex: 1;
+      min-width: 50px;
+      text-align: center;
+    }
+
+    .pointer-labels {
+      min-height: 44px;
+      font-size: 14px;
+      line-height: 1.35;
+      font-weight: 800;
+    }
+
+    .pointer-i { color: var(--red); }
+    .pointer-j { color: var(--violet); }
+
+    .bar {
+      position: relative;
+      width: 100%;
+      border-radius: 8px 8px 0 0;
+      background: var(--bar);
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      border: 2px solid #8bb4f8;
+      color: var(--ink);
+      font-weight: 800;
+      padding-top: 8px;
+      transition: .22s ease;
+    }
+
+    .bar.range {
+      background: var(--soft-blue);
+      border-color: #93c5fd;
+    }
+
+    .bar.pivot {
+      background: var(--soft-amber);
+      border-color: #fbbf24;
+    }
+
+    .bar.done {
+      background: var(--soft-green);
+      border-color: #86efac;
+    }
+
+    .bar.pointer {
+      box-shadow: 0 0 0 4px rgba(220, 38, 38, .16);
+    }
+
+    .bar.index {
+      color: var(--muted);
+    }
+
+    .bar-value {
+      font-size: 18px;
+    }
+
+    .bar-index {
+      margin-top: 8px;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .stack {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .stack-item {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 8px 12px;
+      background: #fff;
+      font-weight: 700;
+    }
+
+    .stack-item.active {
+      background: var(--soft-blue);
+      border-color: #93c5fd;
+      color: var(--blue);
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 22px;
+    }
+
+    .code {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      padding: 12px 0;
+      margin-bottom: 16px;
+      overflow: auto;
+    }
+
+    .code-line {
+      display: grid;
+      grid-template-columns: 44px 1fr;
+      gap: 12px;
+      padding: 4px 16px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 15px;
+      line-height: 1.65;
+      white-space: pre;
+    }
+
+    .code-line.active {
+      background: var(--soft-amber);
+    }
+
+    .line-no {
+      color: var(--muted);
+      text-align: right;
+      user-select: none;
+    }
+
+    .history {
+      max-height: 280px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      padding: 12px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    @media (max-width: 1020px) {
+      main { padding: 16px; }
+      .toolbar, .summary, .layout {
+        grid-template-columns: 1fr;
+      }
+      .bars {
+        gap: 6px;
+      }
+      .bar-wrap {
+        min-width: 32px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>快速排序：完整动态可视化</h1>
+
+    <div class="toolbar">
+      <input id="arrayInput" value="49,38,65,97,76,13,27,49" aria-label="输入数组">
+      <button id="buildBtn">生成过程</button>
+      <button id="prevBtn" class="secondary">上一步</button>
+      <button id="nextBtn">下一步</button>
+      <button id="autoBtn" class="secondary">自动播放</button>
+      <button id="sampleBtn" class="secondary">换一组样例</button>
+    </div>
+
+    <div class="summary">
+      <div class="card">
+        <b>当前步骤</b>
+        <span id="stepText">初始化</span>
+      </div>
+      <div class="card">
+        <b>当前递归区间</b>
+        <span id="rangeText">-</span>
+      </div>
+      <div class="card">
+        <b>枢轴 pivot</b>
+        <span id="pivotText">-</span>
+      </div>
+      <div class="card">
+        <b>指针 i / j</b>
+        <span id="pointerText">-</span>
+      </div>
+      <div class="card">
+        <b>已完成区间</b>
+        <span id="doneText">-</span>
+      </div>
+    </div>
+
+    <div class="layout">
+      <section class="panel">
+        <div id="explain" class="explain"></div>
+
+        <div class="legend">
+          <span class="tag"><span class="box b-range"></span>当前正在处理的区间</span>
+          <span class="tag"><span class="box b-pivot"></span>枢轴 pivot</span>
+          <span class="tag"><span class="box b-pointer"></span>指针 i 或 j 所在位置</span>
+          <span class="tag"><span class="box b-done"></span>已经排好序的位置</span>
+        </div>
+
+        <div class="bars" id="bars"></div>
+
+        <h2>当前递归路径</h2>
+        <div class="stack" id="stackView"></div>
+      </section>
+
+      <section class="panel">
+        <h2>算法代码</h2>
+        <div class="code" id="codeView"></div>
+
+        <h2>步骤记录</h2>
+        <div class="history" id="history"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const codeLines = [
+      "quickSort(A, low, high)",
+      "if (low >= high) return;",
+      "pivot = A[low];",
+      "i = low; j = high;",
+      "while (i < j) {",
+      "    while (i < j && A[j] >= pivot) j--;",
+      "    while (i < j && A[i] <= pivot) i++;",
+      "    if (i < j) swap(A[i], A[j]);",
+      "}",
+      "swap(A[low], A[i]);",
+      "quickSort(A, low, i - 1);",
+      "quickSort(A, i + 1, high);"
+    ];
+
+    const sampleSets = [
+      "49,38,65,97,76,13,27,49",
+      "10,7,8,9,1,5",
+      "6,1,2,7,9,3,4,5,10,8",
+      "20,12,35,16,18,30,50,8"
+    ];
+
+    const arrayInput = document.getElementById("arrayInput");
+    const buildBtn = document.getElementById("buildBtn");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const autoBtn = document.getElementById("autoBtn");
+    const sampleBtn = document.getElementById("sampleBtn");
+    const stepText = document.getElementById("stepText");
+    const rangeText = document.getElementById("rangeText");
+    const pivotText = document.getElementById("pivotText");
+    const pointerText = document.getElementById("pointerText");
+    const doneText = document.getElementById("doneText");
+    const explain = document.getElementById("explain");
+    const bars = document.getElementById("bars");
+    const stackView = document.getElementById("stackView");
+    const codeView = document.getElementById("codeView");
+    const history = document.getElementById("history");
+
+    let steps = [];
+    let cursor = 0;
+    let timer = null;
+
+    function buildCode() {
+      codeView.innerHTML = "";
+      codeLines.forEach((line, idx) => {
+        const row = document.createElement("div");
+        row.className = "code-line";
+        row.dataset.line = String(idx + 1);
+        row.innerHTML = `<div class="line-no">${idx + 1}</div><div>${line}</div>`;
+        codeView.appendChild(row);
+      });
+    }
+
+    function parseInput() {
+      const nums = arrayInput.value
+        .split(/[,，\s]+/)
+        .map(s => s.trim())
+        .filter(Boolean)
+        .map(Number);
+      if (!nums.length || nums.some(n => Number.isNaN(n))) {
+        return null;
+      }
+      return nums;
+    }
+
+    function snapshot(arr, extra) {
+      steps.push({
+        arr: [...arr],
+        low: extra.low ?? null,
+        high: extra.high ?? null,
+        pivotIndex: extra.pivotIndex ?? null,
+        pivotValue: extra.pivotValue ?? null,
+        i: extra.i ?? null,
+        j: extra.j ?? null,
+        line: extra.line ?? null,
+        message: extra.message ?? "",
+        stack: extra.stack ? extra.stack.map(r => ({ ...r })) : [],
+        doneIndices: extra.doneIndices ? [...extra.doneIndices] : []
+      });
+    }
+
+    function generateSteps(values) {
+      steps = [];
+      const arr = [...values];
+      const callStack = [];
+      const doneIndices = new Set();
+
+      snapshot(arr, {
+        line: 1,
+        message: "初始化完成。快速排序会先处理整个数组区间，然后不断把数组分成左半边和右半边。",
+        stack: callStack,
+        doneIndices: [...doneIndices]
+      });
+
+      function qsort(low, high) {
+        callStack.push({ low, high });
+        snapshot(arr, {
+          low, high, line: 1,
+          message: `进入 quickSort(A, ${low}, ${high})。现在处理下标 ${low} 到 ${high} 的区间。`,
+          stack: callStack,
+          doneIndices: [...doneIndices]
+        });
+
+        if (low >= high) {
+          if (low === high) {
+            doneIndices.add(low);
+          }
+          snapshot(arr, {
+            low, high, line: 2,
+            message: `区间 [${low}, ${high}] 的元素个数不超过 1，不需要再分割，直接返回。`,
+            stack: callStack,
+            doneIndices: [...doneIndices]
+          });
+          callStack.pop();
+          snapshot(arr, {
+            line: 2,
+            message: `退出区间 [${low}, ${high}]，回到上一层递归。`,
+            stack: callStack,
+            doneIndices: [...doneIndices]
+          });
+          return;
+        }
+
+        const pivotValue = arr[low];
+        let i = low;
+        let j = high;
+        snapshot(arr, {
+          low, high, pivotIndex: low, pivotValue, i, j, line: 3,
+          message: `选取当前区间第一个元素 ${pivotValue} 作为枢轴 pivot。`,
+          stack: callStack,
+          doneIndices: [...doneIndices]
+        });
+        snapshot(arr, {
+          low, high, pivotIndex: low, pivotValue, i, j, line: 4,
+          message: `设置两个指针：i 从左边 ${i} 出发，j 从右边 ${j} 出发。`,
+          stack: callStack,
+          doneIndices: [...doneIndices]
+        });
+
+        while (i < j) {
+          snapshot(arr, {
+            low, high, pivotIndex: low, pivotValue, i, j, line: 5,
+            message: `开始一轮 partition：让 j 从右向左找小于 pivot 的元素，再让 i 从左向右找大于 pivot 的元素。`,
+            stack: callStack,
+            doneIndices: [...doneIndices]
+          });
+
+          while (i < j && arr[j] >= pivotValue) {
+            snapshot(arr, {
+              low, high, pivotIndex: low, pivotValue, i, j, line: 6,
+              message: `检查 A[${j}] = ${arr[j]}。因为 ${arr[j]} ≥ pivot(${pivotValue})，它应该留在右边，所以 j 左移。`,
+              stack: callStack,
+              doneIndices: [...doneIndices]
+            });
+            j -= 1;
+          }
+          if (i < j) {
+            snapshot(arr, {
+              low, high, pivotIndex: low, pivotValue, i, j, line: 6,
+              message: `现在 A[${j}] = ${arr[j]} < pivot(${pivotValue})，j 停下。这个元素应该去左边。`,
+              stack: callStack,
+              doneIndices: [...doneIndices]
+            });
+          }
+
+          while (i < j && arr[i] <= pivotValue) {
+            snapshot(arr, {
+              low, high, pivotIndex: low, pivotValue, i, j, line: 7,
+              message: `检查 A[${i}] = ${arr[i]}。因为 ${arr[i]} ≤ pivot(${pivotValue})，它应该留在左边，所以 i 右移。`,
+              stack: callStack,
+              doneIndices: [...doneIndices]
+            });
+            i += 1;
+          }
+          if (i < j) {
+            snapshot(arr, {
+              low, high, pivotIndex: low, pivotValue, i, j, line: 7,
+              message: `现在 A[${i}] = ${arr[i]} > pivot(${pivotValue})，i 停下。这个元素应该去右边。`,
+              stack: callStack,
+              doneIndices: [...doneIndices]
+            });
+          }
+
+          if (i < j) {
+            const leftVal = arr[i];
+            const rightVal = arr[j];
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+            snapshot(arr, {
+              low, high, pivotIndex: low, pivotValue, i, j, line: 8,
+              message: `交换 A[${i}] = ${leftVal} 和 A[${j}] = ${rightVal}。这样左边的小元素被放到左区，右边的大元素被放到右区。`,
+              stack: callStack,
+              doneIndices: [...doneIndices]
+            });
+          }
+        }
+
+        const pivotFinal = i;
+        const pivotOldVal = arr[low];
+        [arr[low], arr[pivotFinal]] = [arr[pivotFinal], arr[low]];
+        doneIndices.add(pivotFinal);
+        snapshot(arr, {
+          low, high, pivotIndex: pivotFinal, pivotValue, i: pivotFinal, j, line: 10,
+          message: `此时 i = j = ${pivotFinal}。把枢轴 ${pivotOldVal} 和 A[${pivotFinal}] 交换，枢轴就落到了最终位置 ${pivotFinal}。现在它左边都不大于它，右边都不小于它。`,
+          stack: callStack,
+          doneIndices: [...doneIndices]
+        });
+
+        snapshot(arr, {
+          low, high, pivotIndex: pivotFinal, pivotValue, i: pivotFinal, j, line: 11,
+          message: `接下来递归处理左半边区间 [${low}, ${pivotFinal - 1}]。`,
+          stack: callStack,
+          doneIndices: [...doneIndices]
+        });
+        qsort(low, pivotFinal - 1);
+
+        snapshot(arr, {
+          low, high, pivotIndex: pivotFinal, pivotValue, i: pivotFinal, j, line: 12,
+          message: `左半边处理完后，再递归处理右半边区间 [${pivotFinal + 1}, ${high}]。`,
+          stack: callStack,
+          doneIndices: [...doneIndices]
+        });
+        qsort(pivotFinal + 1, high);
+
+        callStack.pop();
+        snapshot(arr, {
+          line: 12,
+          message: `区间 [${low}, ${high}] 已经整体排好序，返回上一层。`,
+          stack: callStack,
+          doneIndices: [...doneIndices]
+        });
+      }
+
+      qsort(0, arr.length - 1);
+      snapshot(arr, {
+        line: null,
+        message: "整个数组已经有序。快速排序结束。",
+        stack: [],
+        doneIndices: [...doneIndices]
+      });
+    }
+
+    function renderStep() {
+      const step = steps[cursor];
+      if (!step) return;
+
+      stepText.textContent = `${cursor + 1} / ${steps.length}`;
+      rangeText.textContent = step.low === null ? "-" : `[${step.low}, ${step.high}]`;
+      pivotText.textContent = step.pivotValue === null ? "-" : `${step.pivotValue}`;
+      pointerText.textContent =
+        step.i === null && step.j === null ? "-" :
+        `i = ${step.i ?? "-"}, j = ${step.j ?? "-"}`;
+      doneText.textContent = step.doneIndices.length ? step.doneIndices.join(", ") : "-";
+      explain.innerHTML = step.message;
+
+      const activeLine = step.line;
+      [...codeView.querySelectorAll(".code-line")].forEach(el => {
+        el.classList.toggle("active", Number(el.dataset.line) === activeLine);
+      });
+
+      const maxVal = Math.max(...step.arr.map(v => Math.abs(v)), 1);
+      bars.innerHTML = "";
+      step.arr.forEach((value, idx) => {
+        const wrap = document.createElement("div");
+        wrap.className = "bar-wrap";
+
+        const labels = document.createElement("div");
+        labels.className = "pointer-labels";
+        let html = "";
+        if (step.i === idx) html += `<div class="pointer-i">i</div>`;
+        if (step.j === idx) html += `<div class="pointer-j">j</div>`;
+        labels.innerHTML = html;
+        wrap.appendChild(labels);
+
+        const bar = document.createElement("div");
+        bar.className = "bar";
+        bar.style.height = `${70 + Math.abs(value) / maxVal * 170}px`;
+        if (step.low !== null && idx >= step.low && idx <= step.high) {
+          bar.classList.add("range");
+        }
+        if (step.doneIndices.includes(idx)) {
+          bar.classList.add("done");
+        }
+        if (step.pivotIndex === idx) {
+          bar.classList.add("pivot");
+        }
+        if (step.i === idx || step.j === idx) {
+          bar.classList.add("pointer");
+        }
+        bar.innerHTML = `<div class="bar-value">${value}</div>`;
+        wrap.appendChild(bar);
+
+        const index = document.createElement("div");
+        index.className = "bar-index";
+        index.textContent = idx;
+        wrap.appendChild(index);
+
+        bars.appendChild(wrap);
+      });
+
+      stackView.innerHTML = "";
+      if (!step.stack.length) {
+        const pill = document.createElement("div");
+        pill.className = "stack-item";
+        pill.textContent = "递归栈为空";
+        stackView.appendChild(pill);
+      } else {
+        step.stack.forEach((item, idx) => {
+          const pill = document.createElement("div");
+          pill.className = "stack-item" + (idx === step.stack.length - 1 ? " active" : "");
+          pill.textContent = `[${item.low}, ${item.high}]`;
+          stackView.appendChild(pill);
+        });
+      }
+
+      history.innerHTML = steps
+        .slice(0, cursor + 1)
+        .map((s, idx) => `${idx + 1}. ${s.message.replace(/<[^>]+>/g, "")}`)
+        .join("<br>");
+
+      prevBtn.disabled = cursor === 0;
+      nextBtn.disabled = cursor === steps.length - 1;
+    }
+
+    function rebuild() {
+      const values = parseInput();
+      if (!values) {
+        explain.textContent = "输入格式不合法。请用逗号分隔整数，例如：49,38,65,97,76,13,27,49";
+        return;
+      }
+      stopAuto();
+      generateSteps(values);
+      cursor = 0;
+      renderStep();
+    }
+
+    function stopAuto() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+      autoBtn.textContent = "自动播放";
+    }
+
+    buildBtn.addEventListener("click", rebuild);
+    prevBtn.addEventListener("click", () => {
+      if (cursor > 0) {
+        cursor -= 1;
+        renderStep();
+      }
+    });
+    nextBtn.addEventListener("click", () => {
+      if (cursor < steps.length - 1) {
+        cursor += 1;
+        renderStep();
+      }
+    });
+    autoBtn.addEventListener("click", () => {
+      if (timer) {
+        stopAuto();
+        return;
+      }
+      autoBtn.textContent = "暂停";
+      timer = setInterval(() => {
+        if (cursor >= steps.length - 1) {
+          stopAuto();
+        } else {
+          cursor += 1;
+          renderStep();
+        }
+      }, 900);
+    });
+    sampleBtn.addEventListener("click", () => {
+      const pick = sampleSets[Math.floor(Math.random() * sampleSets.length)];
+      arrayInput.value = pick;
+      rebuild();
+    });
+
+    buildCode();
+    rebuild();
+  </script>
+</body>
+</html>

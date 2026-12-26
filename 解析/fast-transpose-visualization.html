@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>三元组表快速转置可视化</title>
+  <style>
+    :root {
+      --bg: #f6efe5;
+      --paper: #fffaf2;
+      --line: #d8c8b5;
+      --ink: #231d18;
+      --muted: #6e655c;
+      --blue: #2563eb;
+      --green: #15803d;
+      --red: #dc2626;
+      --amber: #b45309;
+      --violet: #7c3aed;
+      --soft-blue: #dbeafe;
+      --soft-green: #dcfce7;
+      --soft-red: #fee2e2;
+      --soft-amber: #fff7db;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+    }
+
+    main {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    h1 {
+      margin: 0 0 14px;
+      font-size: 32px;
+      font-weight: 800;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    button {
+      height: 42px;
+      border: 0;
+      border-radius: 6px;
+      padding: 0 16px;
+      background: var(--ink);
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #786b5f;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 14px 16px;
+      min-height: 94px;
+    }
+
+    .card b {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .card span {
+      font-size: 24px;
+      font-weight: 800;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 18px;
+    }
+
+    .explain {
+      border-left: 5px solid var(--blue);
+      background: white;
+      border-radius: 6px;
+      padding: 14px 16px;
+      font-size: 18px;
+      line-height: 1.75;
+      min-height: 180px;
+      margin-bottom: 16px;
+    }
+
+    .formula {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: white;
+      padding: 16px;
+      font-size: 18px;
+      line-height: 1.8;
+      margin-bottom: 16px;
+    }
+
+    .tables {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 22px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: white;
+      table-layout: fixed;
+    }
+
+    th, td {
+      border: 1px solid var(--line);
+      text-align: center;
+      padding: 8px 6px;
+      font-size: 16px;
+      transition: .2s ease;
+    }
+
+    th {
+      background: #efe3d4;
+      font-weight: 800;
+    }
+
+    td.idx {
+      width: 52px;
+      background: #faf3ea;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    tr.active-left td {
+      background: var(--soft-blue);
+      border-color: #93c5fd;
+    }
+
+    tr.active-right td {
+      background: var(--soft-amber);
+      border-color: #f7c948;
+      color: #7b5a00;
+    }
+
+    tr.done-right td {
+      background: var(--soft-green);
+      border-color: #86efac;
+    }
+
+    .array-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .array-card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: white;
+      padding: 10px;
+      text-align: center;
+      min-height: 92px;
+      transition: .2s ease;
+    }
+
+    .array-card.active {
+      background: var(--soft-blue);
+      border-color: #93c5fd;
+    }
+
+    .array-card.used {
+      background: var(--soft-green);
+      border-color: #86efac;
+    }
+
+    .array-card b {
+      display: block;
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 8px;
+    }
+
+    .array-card span {
+      display: block;
+      font-size: 24px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .array-card small {
+      color: var(--muted);
+      line-height: 1.4;
+      display: block;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 12px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .box {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+    }
+
+    .b1 { background: var(--soft-blue); }
+    .b2 { background: var(--soft-amber); }
+    .b3 { background: var(--soft-green); }
+
+    .history {
+      max-height: 350px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: white;
+      padding: 12px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .code {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: white;
+      padding: 12px 0;
+      margin-bottom: 16px;
+    }
+
+    .code-line {
+      display: grid;
+      grid-template-columns: 44px 1fr;
+      gap: 12px;
+      padding: 4px 16px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 15px;
+      line-height: 1.65;
+      white-space: pre;
+    }
+
+    .code-line.active {
+      background: var(--soft-amber);
+    }
+
+    .line-no {
+      color: var(--muted);
+      text-align: right;
+      user-select: none;
+    }
+
+    @media (max-width: 980px) {
+      main { padding: 16px; }
+      .summary, .layout, .tables, .array-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>稀疏矩阵三元组表：快速转置法动态演示</h1>
+
+    <div class="toolbar">
+      <button id="resetBtn">重置</button>
+      <button id="prevBtn" class="secondary">上一步</button>
+      <button id="nextBtn">下一步</button>
+      <button id="autoBtn" class="secondary">自动播放</button>
+    </div>
+
+    <div class="summary">
+      <div class="card">
+        <b>当前阶段</b>
+        <span id="phaseText">初始化</span>
+      </div>
+      <div class="card">
+        <b>当前处理对象</b>
+        <span id="focusText">-</span>
+      </div>
+      <div class="card">
+        <b>当前列号 col</b>
+        <span id="colText">-</span>
+      </div>
+      <div class="card">
+        <b>当前写入位置 q</b>
+        <span id="qText">-</span>
+      </div>
+      <div class="card">
+        <b>当前行列变换</b>
+        <span id="mapText">-</span>
+      </div>
+    </div>
+
+    <div class="layout">
+      <section class="panel">
+        <div id="explain" class="explain"></div>
+
+        <div class="legend">
+          <span class="tag"><span class="box b1"></span>当前处理项</span>
+          <span class="tag"><span class="box b2"></span>当前即将写入位置</span>
+          <span class="tag"><span class="box b3"></span>已经写好的位置</span>
+        </div>
+
+        <div class="tables">
+          <div>
+            <h2>原表 M.data</h2>
+            <table id="leftTable"></table>
+          </div>
+          <div>
+            <h2>转置表 T.data</h2>
+            <table id="rightTable"></table>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="formula">
+          快速转置分三段：<br>
+          1. 统计每一列有多少个非零元：`num[col]`<br>
+          2. 计算每一列在转置表中的起始位置：`cpot[col]`<br>
+          3. 每个原三元组 \((i,j,e)\) 直接写到 `T.data[cpot[j]]`，再令 `cpot[j]++`
+        </div>
+
+        <h2>`num[]`：每列非零元个数</h2>
+        <div id="numGrid" class="array-grid"></div>
+
+        <h2>`cpot[]`：每行当前写入位置</h2>
+        <div id="cpotGrid" class="array-grid"></div>
+
+        <h2>代码对应</h2>
+        <div class="code" id="codeView"></div>
+
+        <h2>步骤记录</h2>
+        <div class="history" id="history"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const M = {
+      mu: 6,
+      nu: 7,
+      tu: 8,
+      data: [
+        [1, 2, 12],
+        [1, 3, 9],
+        [3, 1, -3],
+        [3, 6, 14],
+        [4, 3, 24],
+        [5, 2, 18],
+        [6, 1, 15],
+        [6, 4, -7]
+      ]
+    };
+
+    const codeLines = [
+      "T.mu = M.nu;  T.nu = M.mu;  T.tu = M.tu;",
+      "for (col = 1; col <= M.nu; ++col) num[col] = 0;",
+      "for (t = 1; t <= M.tu; ++t) ++num[M.data[t].j];",
+      "cpot[1] = 1;",
+      "for (col = 2; col <= M.nu; ++col) cpot[col] = cpot[col-1] + num[col-1];",
+      "for (p = 1; p <= M.tu; ++p) {",
+      "    col = M.data[p].j;",
+      "    q = cpot[col];",
+      "    T.data[q].i = M.data[p].j;",
+      "    T.data[q].j = M.data[p].i;",
+      "    T.data[q].e = M.data[p].e;",
+      "    ++cpot[col];",
+      "}"
+    ];
+
+    const phaseText = document.getElementById("phaseText");
+    const focusText = document.getElementById("focusText");
+    const colText = document.getElementById("colText");
+    const qText = document.getElementById("qText");
+    const mapText = document.getElementById("mapText");
+    const explain = document.getElementById("explain");
+    const leftTable = document.getElementById("leftTable");
+    const rightTable = document.getElementById("rightTable");
+    const numGrid = document.getElementById("numGrid");
+    const cpotGrid = document.getElementById("cpotGrid");
+    const history = document.getElementById("history");
+    const codeView = document.getElementById("codeView");
+    const resetBtn = document.getElementById("resetBtn");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const autoBtn = document.getElementById("autoBtn");
+
+    let frames = [];
+    let cursor = 0;
+    let timer = null;
+
+    function cloneState(s) {
+      return JSON.parse(JSON.stringify(s));
+    }
+
+    function pushFrame(state, extra) {
+      frames.push({
+        state: cloneState(state),
+        ...extra
+      });
+    }
+
+    function generateFrames() {
+      frames = [];
+      const state = {
+        num: {1:0,2:0,3:0,4:0,5:0,6:0,7:0},
+        cpot: {1:"",2:"",3:"",4:"",5:"",6:"",7:""},
+        T: Array.from({ length: M.tu }, () => ["", "", ""]),
+        doneRows: [],
+        history: []
+      };
+
+      pushFrame(state, {
+        phase: "初始化",
+        focus: "表头",
+        col: null,
+        q: null,
+        map: "(6,7,8) -> (7,6,8)",
+        leftActive: null,
+        rightActive: null,
+        numActive: null,
+        cpotActive: null,
+        line: 1,
+        message: "先处理表头。原矩阵是 6×7，转置后矩阵是 7×6，非零元个数仍然是 8。"
+      });
+
+      for (let col = 1; col <= M.nu; col += 1) {
+        state.num[col] = 0;
+      }
+      pushFrame(state, {
+        phase: "初始化 num[]",
+        focus: "num[1..7]",
+        col: null,
+        q: null,
+        map: "-",
+        leftActive: null,
+        rightActive: null,
+        numActive: null,
+        cpotActive: null,
+        line: 2,
+        message: "先把 num[] 全部清零。它将用来统计“原矩阵每一列有多少个非零元”。"
+      });
+
+      for (let t = 1; t <= M.tu; t += 1) {
+        const triple = M.data[t - 1];
+        const col = triple[1];
+        state.num[col] += 1;
+        state.history.push(`扫描 M.data[${t}] = (${triple[0]},${triple[1]},${triple[2]})，列号是 ${col}，所以 num[${col}] 加 1。`);
+        pushFrame(state, {
+          phase: "统计 num[]",
+          focus: `M.data[${t}]`,
+          col,
+          q: null,
+          map: `第 ${col} 列计数 +1`,
+          leftActive: t,
+          rightActive: null,
+          numActive: col,
+          cpotActive: null,
+          line: 3,
+          message: `当前扫描原三元组 M.data[${t}] = (${triple[0]}, ${triple[1]}, ${triple[2]})。它在原矩阵第 ${col} 列，所以 num[${col}] 加 1。`
+        });
+      }
+
+      state.cpot[1] = 1;
+      pushFrame(state, {
+        phase: "初始化 cpot[]",
+        focus: "cpot[1]",
+        col: 1,
+        q: 1,
+        map: "cpot[1] = 1",
+        leftActive: null,
+        rightActive: null,
+        numActive: 1,
+        cpotActive: 1,
+        line: 4,
+        message: "cpot[1] 先设为 1，表示转置表第 1 行的第一个元素从 T.data[1] 开始放。"
+      });
+
+      for (let col = 2; col <= M.nu; col += 1) {
+        state.cpot[col] = state.cpot[col - 1] + state.num[col - 1];
+        state.history.push(`cpot[${col}] = cpot[${col - 1}] + num[${col - 1}] = ${state.cpot[col - 1]} + ${state.num[col - 1]} = ${state.cpot[col]}`);
+        pushFrame(state, {
+          phase: "计算 cpot[]",
+          focus: `cpot[${col}]`,
+          col,
+          q: state.cpot[col],
+          map: `cpot[${col}] = ${state.cpot[col]}`,
+          leftActive: null,
+          rightActive: null,
+          numActive: col - 1,
+          cpotActive: col,
+          line: 5,
+          message: `根据公式 cpot[${col}] = cpot[${col - 1}] + num[${col - 1}]，得到 cpot[${col}] = ${state.cpot[col]}。这表示转置表第 ${col} 行从 T.data[${state.cpot[col]}] 开始放。`
+        });
+      }
+
+      for (let p = 1; p <= M.tu; p += 1) {
+        const [i, j, e] = M.data[p - 1];
+        const col = j;
+        const q = state.cpot[col];
+        pushFrame(state, {
+          phase: "写入 T.data",
+          focus: `M.data[${p}]`,
+          col,
+          q,
+          map: `(${i},${j},${e}) -> (${j},${i},${e})`,
+          leftActive: p,
+          rightActive: q,
+          numActive: null,
+          cpotActive: col,
+          line: 8,
+          message: `当前处理 M.data[${p}] = (${i}, ${j}, ${e})。它的列号是 ${j}，所以转置后属于 T 的第 ${j} 行。查 cpot[${j}] = ${q}，因此它应该写到 T.data[${q}]。`
+        });
+
+        state.T[q - 1] = [j, i, e];
+        if (!state.doneRows.includes(q)) state.doneRows.push(q);
+        state.history.push(`将 (${j},${i},${e}) 写入 T.data[${q}]。`);
+        pushFrame(state, {
+          phase: "写入 T.data",
+          focus: `T.data[${q}]`,
+          col,
+          q,
+          map: `T.data[${q}] = (${j},${i},${e})`,
+          leftActive: p,
+          rightActive: q,
+          numActive: null,
+          cpotActive: col,
+          line: 9,
+          message: `把原三元组 (${i}, ${j}, ${e}) 转成 (${j}, ${i}, ${e})，并写进 T.data[${q}]。这一步完成了“坐标交换 + 精确落位”。`
+        });
+
+        state.cpot[col] += 1;
+        state.history.push(`cpot[${col}] 加 1，变成 ${state.cpot[col]}，表示这一行下一个元素该放到 T.data[${state.cpot[col]}]。`);
+        pushFrame(state, {
+          phase: "更新 cpot[]",
+          focus: `cpot[${col}]`,
+          col,
+          q: state.cpot[col],
+          map: `cpot[${col}] -> ${state.cpot[col]}`,
+          leftActive: p,
+          rightActive: q,
+          numActive: null,
+          cpotActive: col,
+          line: 12,
+          message: `写完后执行 cpot[${col}]++。因为第 ${col} 行已经占用了一个位置，所以下一个属于这一行的元素，要放到 T.data[${state.cpot[col]}]。`
+        });
+      }
+
+      pushFrame(state, {
+        phase: "完成",
+        focus: "T.data",
+        col: null,
+        q: null,
+        map: "全部转置完成",
+        leftActive: null,
+        rightActive: null,
+        numActive: null,
+        cpotActive: null,
+        line: null,
+        message: "快速转置完成。现在你可以回头看：num[] 负责“数每列有多少个非零元”，cpot[] 负责“告诉每一行下一次该写到哪”，所以每个三元组都能一次到位地写进 T.data。"
+      });
+    }
+
+    function buildCode() {
+      codeView.innerHTML = "";
+      codeLines.forEach((line, idx) => {
+        const row = document.createElement("div");
+        row.className = "code-line";
+        row.dataset.line = String(idx + 1);
+        row.innerHTML = `<div class="line-no">${idx + 1}</div><div>${line}</div>`;
+        codeView.appendChild(row);
+      });
+    }
+
+    function buildLeftTable(frame) {
+      leftTable.innerHTML = "";
+      const head = document.createElement("tr");
+      ["序号", "i", "j", "e"].forEach(text => {
+        const th = document.createElement("th");
+        th.textContent = text;
+        head.appendChild(th);
+      });
+      leftTable.appendChild(head);
+
+      const metaRow = document.createElement("tr");
+      if (frame.leftActive === 0) metaRow.className = "active-left";
+      metaRow.innerHTML = `<td class="idx">0</td><td>${M.mu}</td><td>${M.nu}</td><td>${M.tu}</td>`;
+      leftTable.appendChild(metaRow);
+
+      M.data.forEach((row, idx) => {
+        const tr = document.createElement("tr");
+        if (frame.leftActive === idx + 1) tr.className = "active-left";
+        tr.innerHTML = `<td class="idx">${idx + 1}</td><td>${row[0]}</td><td>${row[1]}</td><td>${row[2]}</td>`;
+        leftTable.appendChild(tr);
+      });
+    }
+
+    function buildRightTable(frame) {
+      rightTable.innerHTML = "";
+      const head = document.createElement("tr");
+      ["序号", "i", "j", "e"].forEach(text => {
+        const th = document.createElement("th");
+        th.textContent = text;
+        head.appendChild(th);
+      });
+      rightTable.appendChild(head);
+
+      const metaRow = document.createElement("tr");
+      if (frame.rightActive === 0) metaRow.className = "active-right";
+      metaRow.innerHTML = `<td class="idx">0</td><td>${M.nu}</td><td>${M.mu}</td><td>${M.tu}</td>`;
+      rightTable.appendChild(metaRow);
+
+      frame.state.T.forEach((row, idx) => {
+        const tr = document.createElement("tr");
+        if (frame.rightActive === idx + 1) tr.className = "active-right";
+        if (frame.state.doneRows.includes(idx + 1) && frame.rightActive !== idx + 1) tr.className = "done-right";
+        tr.innerHTML = `<td class="idx">${idx + 1}</td><td>${row[0] ?? ""}</td><td>${row[1] ?? ""}</td><td>${row[2] ?? ""}</td>`;
+        rightTable.appendChild(tr);
+      });
+    }
+
+    function buildArrayGrid(container, values, active, titlePrefix, meaningBuilder) {
+      container.innerHTML = "";
+      for (let k = 1; k <= 7; k += 1) {
+        const card = document.createElement("div");
+        card.className = "array-card";
+        if (active === k) card.classList.add("active");
+        if (active !== null && k < active) card.classList.add("used");
+        card.innerHTML = `
+          <b>${titlePrefix}[${k}]</b>
+          <span>${values[k]}</span>
+          <small>${meaningBuilder(k, values[k])}</small>
+        `;
+        container.appendChild(card);
+      }
+    }
+
+    function render() {
+      const frame = frames[cursor];
+      phaseText.textContent = frame.phase;
+      focusText.textContent = frame.focus;
+      colText.textContent = frame.col ?? "-";
+      qText.textContent = frame.q ?? "-";
+      mapText.textContent = frame.map;
+      explain.innerHTML = frame.message;
+
+      buildLeftTable(frame);
+      buildRightTable(frame);
+      buildArrayGrid(
+        numGrid,
+        frame.state.num,
+        frame.numActive,
+        "num",
+        (k, v) => `原矩阵第 ${k} 列有 ${v} 个非零元`
+      );
+      buildArrayGrid(
+        cpotGrid,
+        frame.state.cpot,
+        frame.cpotActive,
+        "cpot",
+        (k, v) => v === "" ? "尚未计算" : `T 的第 ${k} 行下一个元素写到 T.data[${v}]`
+      );
+
+      [...codeView.querySelectorAll(".code-line")].forEach(el => {
+        el.classList.toggle("active", Number(el.dataset.line) === frame.line);
+      });
+
+      history.innerHTML = frame.state.history.map((item, idx) => `${idx + 1}. ${item}`).join("<br>");
+
+      prevBtn.disabled = cursor === 0;
+      nextBtn.disabled = cursor === frames.length - 1;
+    }
+
+    function stopAuto() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+      autoBtn.textContent = "自动播放";
+    }
+
+    resetBtn.addEventListener("click", () => {
+      stopAuto();
+      generateFrames();
+      cursor = 0;
+      render();
+    });
+
+    prevBtn.addEventListener("click", () => {
+      if (cursor > 0) {
+        cursor -= 1;
+        render();
+      }
+    });
+
+    nextBtn.addEventListener("click", () => {
+      if (cursor < frames.length - 1) {
+        cursor += 1;
+        render();
+      }
+    });
+
+    autoBtn.addEventListener("click", () => {
+      if (timer) {
+        stopAuto();
+        return;
+      }
+      autoBtn.textContent = "暂停";
+      timer = setInterval(() => {
+        if (cursor >= frames.length - 1) {
+          stopAuto();
+        } else {
+          cursor += 1;
+          render();
+        }
+      }, 1200);
+    });
+
+    buildCode();
+    generateFrames();
+    render();
+  </script>
+</body>
+</html>

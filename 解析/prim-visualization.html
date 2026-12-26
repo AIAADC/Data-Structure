@@ -1,0 +1,1035 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prim 算法动态可视化</title>
+  <style>
+    :root {
+      --bg: #f5eee5;
+      --paper: rgba(255, 251, 246, .97);
+      --paper-strong: #fffdfa;
+      --line: #dac9b8;
+      --ink: #241d17;
+      --muted: #6f655c;
+      --blue: #2563eb;
+      --blue-soft: #dbeafe;
+      --green: #15803d;
+      --green-soft: #dcfce7;
+      --amber: #d97706;
+      --amber-soft: #fff4d6;
+      --red: #dc2626;
+      --red-soft: #fee2e2;
+      --violet: #7c3aed;
+      --violet-soft: #ede9fe;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, #fff8ef 0, transparent 28%),
+        radial-gradient(circle at bottom right, #dbeafe 0, transparent 24%),
+        var(--bg);
+    }
+
+    main {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: 34px;
+      font-weight: 900;
+    }
+
+    .lead {
+      color: var(--muted);
+      line-height: 1.85;
+      font-size: 17px;
+      margin-bottom: 18px;
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: auto auto auto auto auto 220px 1fr;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    button,
+    select {
+      height: 44px;
+      border-radius: 10px;
+      font-size: 16px;
+    }
+
+    button {
+      border: 0;
+      background: var(--ink);
+      color: #fff;
+      padding: 0 16px;
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    button.secondary {
+      background: #75685d;
+    }
+
+    select {
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 0 12px;
+      color: var(--ink);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--blue);
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .card,
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--paper);
+      backdrop-filter: blur(4px);
+    }
+
+    .card {
+      min-height: 100px;
+      padding: 14px 16px;
+    }
+
+    .card b {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+
+    .card span {
+      display: block;
+      font-size: 24px;
+      line-height: 1.25;
+      font-weight: 900;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.28fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      padding: 18px;
+    }
+
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 22px;
+    }
+
+    .explain {
+      border-left: 5px solid var(--blue);
+      background: var(--paper-strong);
+      border-radius: 10px;
+      padding: 16px 18px;
+      font-size: 18px;
+      line-height: 1.85;
+      min-height: 190px;
+      margin-bottom: 16px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .box {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+    }
+
+    .b-tree { background: var(--blue-soft); }
+    .b-frontier { background: var(--amber-soft); }
+    .b-current { background: var(--green-soft); }
+    .b-out { background: #fff; }
+
+    .graph-wrap {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: linear-gradient(180deg, #fff 0%, #fff9f4 100%);
+      padding: 14px;
+      margin-bottom: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .edge {
+      stroke: #b39f8d;
+      stroke-width: 3.2;
+      stroke-linecap: round;
+      transition: .28s ease;
+    }
+
+    .weight {
+      font-size: 20px;
+      font-weight: 900;
+      fill: var(--ink);
+      paint-order: stroke;
+      stroke: #fff;
+      stroke-width: 5px;
+      stroke-linejoin: round;
+    }
+
+    .edge.tree {
+      stroke: var(--blue);
+      stroke-width: 5.2;
+    }
+
+    .edge.frontier {
+      stroke: var(--amber);
+      stroke-width: 4.4;
+      stroke-dasharray: 10 10;
+    }
+
+    .edge.chosen {
+      stroke: var(--green);
+      stroke-width: 6.6;
+      filter: drop-shadow(0 0 7px rgba(21, 128, 61, .35));
+    }
+
+    .node-circle {
+      fill: #fff;
+      stroke: #8f8375;
+      stroke-width: 2.8;
+      transition: .25s ease;
+    }
+
+    .node-label {
+      text-anchor: middle;
+      dominant-baseline: middle;
+      font-size: 24px;
+      font-weight: 900;
+      fill: var(--ink);
+      user-select: none;
+    }
+
+    .node.inU .node-circle {
+      fill: var(--blue-soft);
+      stroke: var(--blue);
+    }
+
+    .node.current .node-circle {
+      fill: var(--green-soft);
+      stroke: var(--green);
+      stroke-width: 5;
+    }
+
+    .node.out .node-circle {
+      fill: #fffdfa;
+      stroke: #8f8375;
+    }
+
+    .move-dot {
+      fill: var(--green);
+      stroke: #fff;
+      stroke-width: 2;
+      filter: drop-shadow(0 0 8px rgba(21, 128, 61, .28));
+      transition: opacity .2s ease;
+    }
+
+    .hint-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .note {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--paper-strong);
+      padding: 14px 16px;
+      line-height: 1.8;
+    }
+
+    .note b {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .set-box {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      min-height: 54px;
+    }
+
+    .chip {
+      min-width: 50px;
+      height: 50px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 900;
+      background: #fff;
+      animation: popIn .3s ease;
+    }
+
+    .chip.in {
+      background: var(--blue-soft);
+      border-color: #93c5fd;
+      color: #1d4ed8;
+    }
+
+    .chip.current {
+      background: var(--green-soft);
+      border-color: #86efac;
+      color: #166534;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+    }
+
+    th,
+    td {
+      border: 1px solid var(--line);
+      padding: 10px 8px;
+      text-align: center;
+      font-size: 15px;
+    }
+
+    th {
+      background: #efe3d4;
+      font-weight: 900;
+    }
+
+    tr.current td {
+      background: var(--green-soft);
+    }
+
+    tr.inu td {
+      background: #f6f7fb;
+      color: #5f564d;
+    }
+
+    .code {
+      margin-top: 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #171311;
+      color: #f8f3ec;
+      overflow: hidden;
+    }
+
+    .code-header {
+      padding: 12px 14px;
+      background: #221c18;
+      color: #d6ccc0;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .code-line {
+      display: grid;
+      grid-template-columns: 42px 1fr;
+      gap: 12px;
+      padding: 8px 14px;
+      border-left: 4px solid transparent;
+      font-size: 15px;
+      line-height: 1.7;
+      transition: .16s ease;
+    }
+
+    .code-line .no {
+      color: #8f8476;
+      text-align: right;
+      user-select: none;
+    }
+
+    .code-line.active {
+      background: rgba(37, 99, 235, .16);
+      border-left-color: var(--blue);
+    }
+
+    .frontier-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 260px;
+    }
+
+    .frontier-item {
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 12px;
+      padding: 12px 14px;
+      line-height: 1.7;
+      font-weight: 800;
+      transition: .25s ease;
+    }
+
+    .frontier-item.best {
+      background: var(--green-soft);
+      border-color: #86efac;
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(21, 128, 61, .12);
+    }
+
+    .frontier-item.normal {
+      background: var(--amber-soft);
+      border-color: #fdba74;
+    }
+
+    .small {
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(.86); opacity: .2; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @media (max-width: 1180px) {
+      .summary { grid-template-columns: repeat(3, 1fr); }
+      .layout { grid-template-columns: 1fr; }
+      .toolbar { grid-template-columns: 1fr 1fr 1fr; }
+    }
+
+    @media (max-width: 760px) {
+      main { padding: 16px; }
+      h1 { font-size: 28px; }
+      .summary,
+      .hint-grid { grid-template-columns: 1fr; }
+      .toolbar { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Prim 最小生成树动态可视化</h1>
+    <div class="lead">
+      这页把你 PPT 里的 Prim 例题做成了连续动画。你可以盯着三件事一起看：
+      <strong>当前已经并入树的顶点集合 U</strong>、<strong>从 U 连向外部的候选边</strong>、
+      <strong>每一轮 lowcost 和 closest 的更新</strong>。这样就不只是记结果，而是能看懂
+      “为什么这一轮偏偏选它”。
+    </div>
+
+    <div class="toolbar">
+      <button id="prevBtn">上一步</button>
+      <button id="playBtn">自动播放</button>
+      <button class="secondary" id="pauseBtn">暂停</button>
+      <button class="secondary" id="nextBtn">下一步</button>
+      <button class="secondary" id="resetBtn">重置</button>
+      <select id="speedSel">
+        <option value="2600">慢速讲解</option>
+        <option value="1700" selected>正常速度</option>
+        <option value="900">快速回放</option>
+      </select>
+      <input id="slider" type="range" min="0" max="0" value="0">
+    </div>
+
+    <div class="summary">
+      <div class="card"><b>当前步骤</b><span id="stepTitle"></span></div>
+      <div class="card"><b>当前集合 U</b><span id="stepU"></span></div>
+      <div class="card"><b>本轮选中边</b><span id="stepEdge"></span></div>
+      <div class="card"><b>新并入顶点</b><span id="stepVertex"></span></div>
+      <div class="card"><b>累计权值</b><span id="stepWeight"></span></div>
+      <div class="card"><b>已选树边</b><span id="stepTree"></span></div>
+    </div>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>图上发生了什么</h2>
+        <div class="explain" id="explainBox"></div>
+
+        <div class="legend">
+          <span class="tag"><span class="box b-tree"></span>已经属于生成树的边/顶点</span>
+          <span class="tag"><span class="box b-frontier"></span>本轮候选边</span>
+          <span class="tag"><span class="box b-current"></span>本轮刚选中的顶点和边</span>
+          <span class="tag"><span class="box b-out"></span>还未并入 U 的顶点</span>
+        </div>
+
+        <div class="graph-wrap">
+          <svg id="graphSvg" viewBox="0 0 920 540" aria-label="Prim 算法图动画">
+            <line id="edge-1-2" class="edge" x1="454" y1="74" x2="170" y2="198"></line>
+            <line id="edge-1-3" class="edge" x1="454" y1="74" x2="454" y2="233"></line>
+            <line id="edge-1-4" class="edge" x1="454" y1="74" x2="741" y2="198"></line>
+            <line id="edge-2-3" class="edge" x1="170" y1="198" x2="454" y2="233"></line>
+            <line id="edge-2-5" class="edge" x1="170" y1="198" x2="208" y2="426"></line>
+            <line id="edge-3-4" class="edge" x1="454" y1="233" x2="741" y2="198"></line>
+            <line id="edge-3-5" class="edge" x1="454" y1="233" x2="208" y2="426"></line>
+            <line id="edge-3-6" class="edge" x1="454" y1="233" x2="694" y2="426"></line>
+            <line id="edge-4-6" class="edge" x1="741" y1="198" x2="694" y2="426"></line>
+            <line id="edge-5-6" class="edge" x1="208" y1="426" x2="694" y2="426"></line>
+
+            <text class="weight" x="300" y="118">6</text>
+            <text class="weight" x="468" y="157">1</text>
+            <text class="weight" x="605" y="118">5</text>
+            <text class="weight" x="306" y="204">5</text>
+            <text class="weight" x="156" y="324">3</text>
+            <text class="weight" x="592" y="204">5</text>
+            <text class="weight" x="318" y="344">6</text>
+            <text class="weight" x="576" y="344">4</text>
+            <text class="weight" x="736" y="325">2</text>
+            <text class="weight" x="447" y="410">6</text>
+
+            <g id="node-1" class="node out">
+              <circle class="node-circle" cx="454" cy="56" r="34"></circle>
+              <text class="node-label" x="454" y="56">1</text>
+            </g>
+            <g id="node-2" class="node out">
+              <circle class="node-circle" cx="146" cy="208" r="34"></circle>
+              <text class="node-label" x="146" y="208">2</text>
+            </g>
+            <g id="node-3" class="node out">
+              <circle class="node-circle" cx="454" cy="248" r="34"></circle>
+              <text class="node-label" x="454" y="248">3</text>
+            </g>
+            <g id="node-4" class="node out">
+              <circle class="node-circle" cx="767" cy="208" r="34"></circle>
+              <text class="node-label" x="767" y="208">4</text>
+            </g>
+            <g id="node-5" class="node out">
+              <circle class="node-circle" cx="194" cy="454" r="34"></circle>
+              <text class="node-label" x="194" y="454">5</text>
+            </g>
+            <g id="node-6" class="node out">
+              <circle class="node-circle" cx="722" cy="454" r="34"></circle>
+              <text class="node-label" x="722" y="454">6</text>
+            </g>
+
+            <circle id="moveDot" class="move-dot" cx="454" cy="56" r="10"></circle>
+          </svg>
+        </div>
+
+        <div class="hint-grid">
+          <div class="note">
+            <b>这一刻你该盯住什么</b>
+            <div id="focusBox"></div>
+          </div>
+          <div class="note">
+            <b>算法含义</b>
+            <div id="meaningBox"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>数组、候选边与代码</h2>
+
+        <div class="hint-grid">
+          <div class="note">
+            <b>当前顶点集合 U</b>
+            <div id="uBox" class="set-box"></div>
+          </div>
+          <div class="note">
+            <b>本轮候选边</b>
+            <div id="frontierBox" class="frontier-list"></div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>顶点</th>
+                <th>是否在 U 中</th>
+                <th>closest[v]</th>
+                <th>lowcost[v]</th>
+              </tr>
+            </thead>
+            <tbody id="stateTableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="code">
+          <div class="code-header">Prim 核心思路</div>
+          <div id="codeBox"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const nodes = {
+      1: { x: 454, y: 56 },
+      2: { x: 146, y: 208 },
+      3: { x: 454, y: 248 },
+      4: { x: 767, y: 208 },
+      5: { x: 194, y: 454 },
+      6: { x: 722, y: 454 }
+    };
+
+    const edges = [
+      { a: 1, b: 2, w: 6 },
+      { a: 1, b: 3, w: 1 },
+      { a: 1, b: 4, w: 5 },
+      { a: 2, b: 3, w: 5 },
+      { a: 2, b: 5, w: 3 },
+      { a: 3, b: 4, w: 5 },
+      { a: 3, b: 5, w: 6 },
+      { a: 3, b: 6, w: 4 },
+      { a: 4, b: 6, w: 2 },
+      { a: 5, b: 6, w: 6 }
+    ];
+
+    const codeLines = [
+      "U = {起始顶点}; TE = ∅;",
+      "初始化每个树外顶点的 lowcost 和 closest。",
+      "重复 n - 1 轮：",
+      "    在所有不在 U 中的顶点里，找 lowcost 最小者 k。",
+      "    把边 (closest[k], k) 加入 TE，并把 k 加入 U。",
+      "    用新加入的 k 去尝试更新其他树外顶点的 lowcost。",
+      "当所有顶点都并入 U，TE 就是一棵最小生成树。"
+    ];
+
+    function edgeKey(a, b) {
+      return a < b ? `${a}-${b}` : `${b}-${a}`;
+    }
+
+    const weightMap = {};
+    for (const edge of edges) {
+      weightMap[edgeKey(edge.a, edge.b)] = edge.w;
+    }
+
+    function getWeight(a, b) {
+      return weightMap[edgeKey(a, b)] ?? Infinity;
+    }
+
+    function computeFrontier(U) {
+      const items = [];
+      const inside = new Set(U);
+      for (const edge of edges) {
+        const aIn = inside.has(edge.a);
+        const bIn = inside.has(edge.b);
+        if ((aIn && !bIn) || (!aIn && bIn)) {
+          items.push({
+            a: edge.a,
+            b: edge.b,
+            w: edge.w,
+            outside: aIn ? edge.b : edge.a,
+            inside: aIn ? edge.a : edge.b
+          });
+        }
+      }
+      items.sort((x, y) => x.w - y.w || x.outside - y.outside || x.inside - y.inside);
+      return items;
+    }
+
+    function snapshotState(inU, closest, lowcost) {
+      const state = {};
+      for (let v = 1; v <= 6; v++) {
+        state[v] = {
+          inU: inU.has(v),
+          closest: closest[v] ?? null,
+          lowcost: lowcost[v] ?? Infinity
+        };
+      }
+      return state;
+    }
+
+    function buildPrimSteps(start = 1) {
+      const inU = new Set([start]);
+      const closest = {};
+      const lowcost = {};
+      const treeEdges = [];
+      const steps = [];
+
+      for (let v = 1; v <= 6; v++) {
+        if (v === start) {
+          closest[v] = 0;
+          lowcost[v] = 0;
+        } else {
+          closest[v] = start;
+          lowcost[v] = getWeight(start, v);
+        }
+      }
+
+      steps.push({
+        title: "初始化",
+        action: "起点入树",
+        currentVertex: start,
+        currentEdge: null,
+        U: [...inU],
+        treeEdges: [...treeEdges],
+        totalWeight: 0,
+        frontier: computeFrontier([...inU]),
+        state: snapshotState(inU, closest, lowcost),
+        explain: `我们先从顶点 <strong>${start}</strong> 出发，把它单独看成一棵小树。此时 <strong>U = {${start}}</strong>。接下来只看“从 U 连向外面”的边，也就是候选边。`,
+        focus: "先抓住一点：Prim 不是在整张图里乱选最小边，而是在“树内到树外”的边里选。",
+        meaning: "当前生成树只有一个顶点，所以所有 lowcost 都表示“从起点直接连过去的代价”。",
+        code: [1, 2],
+        travel: null
+      });
+
+      for (let round = 1; round <= 5; round++) {
+        const frontierBefore = computeFrontier([...inU]);
+        let k = -1;
+        let min = Infinity;
+        for (let v = 1; v <= 6; v++) {
+          if (!inU.has(v) && lowcost[v] < min) {
+            min = lowcost[v];
+            k = v;
+          }
+        }
+        const parent = closest[k];
+
+        steps.push({
+          title: `第 ${round} 轮：选出最小 lowcost`,
+          action: "找当前最便宜的新顶点",
+          currentVertex: k,
+          currentEdge: { a: parent, b: k, w: getWeight(parent, k) },
+          U: [...inU],
+          treeEdges: [...treeEdges],
+          totalWeight: treeEdges.reduce((sum, e) => sum + e.w, 0),
+          frontier: frontierBefore,
+          state: snapshotState(inU, closest, lowcost),
+          explain: `现在看所有还没进入 U 的顶点，它们各自都有一个当前最小连接代价 lowcost。这里最小的是顶点 <strong>${k}</strong>，因为 <strong>lowcost[${k}] = ${lowcost[k]}</strong>，所以本轮应该通过边 <strong>(${parent}, ${k})</strong> 把它接进来。`,
+          focus: "这一步不是直接看整张图边权最小，而是只看树外顶点的 lowcost 谁最小。",
+          meaning: "lowcost[v] 的含义是：顶点 v 现在离“当前生成树”最近的代价是多少。",
+          code: [3, 4],
+          travel: { from: parent, to: k }
+        });
+
+        inU.add(k);
+        treeEdges.push({ a: parent, b: k, w: getWeight(parent, k) });
+
+        steps.push({
+          title: `第 ${round} 轮：并入新顶点`,
+          action: "新顶点进入 U",
+          currentVertex: k,
+          currentEdge: { a: parent, b: k, w: getWeight(parent, k) },
+          U: [...inU],
+          treeEdges: [...treeEdges],
+          totalWeight: treeEdges.reduce((sum, e) => sum + e.w, 0),
+          frontier: computeFrontier([...inU]),
+          state: snapshotState(inU, closest, lowcost),
+          explain: `把边 <strong>(${parent}, ${k})</strong> 加入生成树，同时把顶点 <strong>${k}</strong> 并入 U。现在生成树的总权值变成了 <strong>${treeEdges.reduce((sum, e) => sum + e.w, 0)}</strong>。`,
+          focus: "每加入一条边，就恰好加入一个新顶点，所以 Prim 过程始终不会成环。",
+          meaning: "Prim 的树是一步一步“长大”的，U 就代表已经长进树里的顶点集合。",
+          code: [5],
+          travel: null
+        });
+
+        const updates = [];
+        for (let v = 1; v <= 6; v++) {
+          if (!inU.has(v)) {
+            const w = getWeight(k, v);
+            if (w < lowcost[v]) {
+              updates.push(`顶点 ${v}: lowcost 从 ${displayCost(lowcost[v])} 降到 ${w}，closest 改成 ${k}`);
+              lowcost[v] = w;
+              closest[v] = k;
+            }
+          }
+        }
+
+        steps.push({
+          title: `第 ${round} 轮：更新 lowcost`,
+          action: "用新顶点刷新候选信息",
+          currentVertex: k,
+          currentEdge: { a: parent, b: k, w: getWeight(parent, k) },
+          U: [...inU],
+          treeEdges: [...treeEdges],
+          totalWeight: treeEdges.reduce((sum, e) => sum + e.w, 0),
+          frontier: computeFrontier([...inU]),
+          state: snapshotState(inU, closest, lowcost),
+          explain: updates.length
+            ? `新顶点 <strong>${k}</strong> 进入 U 后，可能会给别的树外顶点提供更便宜的接入方式，所以我们要更新 lowcost。<br><strong>本轮更新：</strong>${updates.join("；")}。`
+            : `新顶点 <strong>${k}</strong> 进入 U 后，我们检查它到其他树外顶点的边，发现没有任何顶点能通过它获得更小代价，所以 lowcost 数组本轮不变。`,
+          focus: "这里就是 Prim 最容易忽略的一步：选完新顶点以后，还要刷新别人离树最近的方式。",
+          meaning: "closest[v] 记录的是：当前如果要把 v 并入树，应该通过树中的哪个顶点来连。",
+          code: [6],
+          travel: null
+        });
+      }
+
+      steps.push({
+        title: "构造完成",
+        action: "得到最小生成树",
+        currentVertex: null,
+        currentEdge: null,
+        U: [...inU],
+        treeEdges: [...treeEdges],
+        totalWeight: treeEdges.reduce((sum, e) => sum + e.w, 0),
+        frontier: [],
+        state: snapshotState(inU, closest, lowcost),
+        explain: `现在所有顶点都已经进入 U，所以 Prim 算法结束。最终最小生成树的边是：<strong>${treeEdges.map(e => `(${e.a},${e.b})`).join("，")}</strong>，总权值为 <strong>${treeEdges.reduce((sum, e) => sum + e.w, 0)}</strong>。`,
+        focus: "记住结束标志：当 U 包含所有顶点时，生成树就构造完了。",
+        meaning: "Prim 最终留下的 5 条边，既能连通 6 个顶点，又保证总权值最小。",
+        code: [7],
+        travel: null
+      });
+
+      return steps;
+    }
+
+    function displayCost(value) {
+      return value === Infinity ? "∞" : String(value);
+    }
+
+    const steps = buildPrimSteps(1);
+
+    const slider = document.getElementById("slider");
+    const playBtn = document.getElementById("playBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const speedSel = document.getElementById("speedSel");
+    const moveDot = document.getElementById("moveDot");
+
+    let currentStep = 0;
+    let timer = null;
+    let animFrame = null;
+
+    function renderCode(activeLines) {
+      const box = document.getElementById("codeBox");
+      box.innerHTML = codeLines.map((line, idx) => {
+        const no = idx + 1;
+        const active = activeLines.includes(no) ? " active" : "";
+        return `<div class="code-line${active}"><div class="no">${no}</div><div>${line}</div></div>`;
+      }).join("");
+    }
+
+    function renderUBox(U, currentVertex) {
+      const box = document.getElementById("uBox");
+      box.innerHTML = U.map(v => {
+        const cls = v === currentVertex ? "chip current" : "chip in";
+        return `<span class="${cls}">${v}</span>`;
+      }).join("") || `<span class="small">当前还没有顶点进入 U。</span>`;
+    }
+
+    function renderFrontier(frontier, currentEdge) {
+      const box = document.getElementById("frontierBox");
+      if (!frontier.length) {
+        box.innerHTML = `<div class="small">已经没有候选边了，说明所有顶点都进入了 U。</div>`;
+        return;
+      }
+      box.innerHTML = frontier.map(item => {
+        const isBest = currentEdge && edgeKey(item.a, item.b) === edgeKey(currentEdge.a, currentEdge.b);
+        return `
+          <div class="frontier-item ${isBest ? "best" : "normal"}">
+            候选边 (${item.inside}, ${item.outside})，权值 ${item.w}
+            <div class="small">它连接的是：树内顶点 ${item.inside} 与树外顶点 ${item.outside}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderStateTable(state, currentVertex) {
+      const body = document.getElementById("stateTableBody");
+      let html = "";
+      for (let v = 1; v <= 6; v++) {
+        const row = state[v];
+        let cls = "";
+        if (v === currentVertex) cls = "current";
+        else if (row.inU) cls = "inu";
+        html += `
+          <tr class="${cls}">
+            <td>${v}</td>
+            <td>${row.inU ? "是" : "否"}</td>
+            <td>${row.inU ? "—" : row.closest}</td>
+            <td>${row.inU ? "0" : displayCost(row.lowcost)}</td>
+          </tr>
+        `;
+      }
+      body.innerHTML = html;
+    }
+
+    function setNodeState(step) {
+      for (let v = 1; v <= 6; v++) {
+        const node = document.getElementById(`node-${v}`);
+        node.classList.remove("inU", "current", "out");
+        if (step.U.includes(v)) {
+          node.classList.add("inU");
+        } else {
+          node.classList.add("out");
+        }
+        if (step.currentVertex === v) {
+          node.classList.add("current");
+        }
+      }
+    }
+
+    function setEdgeState(step) {
+      for (const edge of edges) {
+        const el = document.getElementById(`edge-${edgeKey(edge.a, edge.b)}`);
+        el.classList.remove("tree", "frontier", "chosen");
+      }
+      for (const edge of step.treeEdges) {
+        document.getElementById(`edge-${edgeKey(edge.a, edge.b)}`).classList.add("tree");
+      }
+      for (const edge of step.frontier) {
+        document.getElementById(`edge-${edgeKey(edge.a, edge.b)}`).classList.add("frontier");
+      }
+      if (step.currentEdge) {
+        const target = document.getElementById(`edge-${edgeKey(step.currentEdge.a, step.currentEdge.b)}`);
+        target.classList.remove("frontier");
+        target.classList.add("chosen");
+      }
+    }
+
+    function moveAlong(fromId, toId, duration) {
+      cancelAnimationFrame(animFrame);
+      const from = nodes[fromId];
+      const to = nodes[toId];
+      const start = performance.now();
+      moveDot.style.opacity = "1";
+
+      function tick(now) {
+        const t = Math.min(1, (now - start) / duration);
+        const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        const x = from.x + (to.x - from.x) * eased;
+        const y = from.y + (to.y - from.y) * eased;
+        moveDot.setAttribute("cx", x);
+        moveDot.setAttribute("cy", y);
+        if (t < 1) {
+          animFrame = requestAnimationFrame(tick);
+        }
+      }
+      animFrame = requestAnimationFrame(tick);
+    }
+
+    function placeDot(v) {
+      cancelAnimationFrame(animFrame);
+      if (!v) {
+        moveDot.style.opacity = "0";
+        return;
+      }
+      moveDot.style.opacity = "1";
+      moveDot.setAttribute("cx", nodes[v].x);
+      moveDot.setAttribute("cy", nodes[v].y);
+    }
+
+    function renderStep(index) {
+      currentStep = index;
+      slider.value = index;
+      const step = steps[index];
+
+      document.getElementById("stepTitle").textContent = `${index + 1} / ${steps.length} · ${step.title}`;
+      document.getElementById("stepU").textContent = `{${step.U.join(", ")}}`;
+      document.getElementById("stepEdge").textContent = step.currentEdge ? `(${step.currentEdge.a}, ${step.currentEdge.b}) / ${step.currentEdge.w}` : "—";
+      document.getElementById("stepVertex").textContent = step.currentVertex ?? "—";
+      document.getElementById("stepWeight").textContent = step.totalWeight;
+      document.getElementById("stepTree").textContent = step.treeEdges.length
+        ? step.treeEdges.map(edge => `(${edge.a},${edge.b})`).join(" ")
+        : "还没有";
+      document.getElementById("explainBox").innerHTML = step.explain;
+      document.getElementById("focusBox").textContent = step.focus;
+      document.getElementById("meaningBox").textContent = step.meaning;
+
+      renderUBox(step.U, step.currentVertex);
+      renderFrontier(step.frontier, step.currentEdge);
+      renderStateTable(step.state, step.currentVertex);
+      renderCode(step.code);
+      setNodeState(step);
+      setEdgeState(step);
+
+      if (step.travel) {
+        moveAlong(step.travel.from, step.travel.to, Math.max(420, Number(speedSel.value) * 0.45));
+      } else if (step.currentVertex) {
+        placeDot(step.currentVertex);
+      } else {
+        placeDot(step.U[step.U.length - 1]);
+      }
+    }
+
+    function stopPlay() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    }
+
+    function play() {
+      stopPlay();
+      timer = setInterval(() => {
+        if (currentStep >= steps.length - 1) {
+          stopPlay();
+          return;
+        }
+        renderStep(currentStep + 1);
+      }, Number(speedSel.value));
+    }
+
+    prevBtn.addEventListener("click", () => {
+      stopPlay();
+      renderStep(Math.max(0, currentStep - 1));
+    });
+    nextBtn.addEventListener("click", () => {
+      stopPlay();
+      renderStep(Math.min(steps.length - 1, currentStep + 1));
+    });
+    resetBtn.addEventListener("click", () => {
+      stopPlay();
+      renderStep(0);
+    });
+    playBtn.addEventListener("click", play);
+    pauseBtn.addEventListener("click", stopPlay);
+    speedSel.addEventListener("change", () => {
+      if (timer) play();
+    });
+    slider.max = steps.length - 1;
+    slider.addEventListener("input", e => {
+      stopPlay();
+      renderStep(Number(e.target.value));
+    });
+
+    renderStep(0);
+  </script>
+</body>
+</html>

@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cpot 与 T.data[q] 写入过程可视化</title>
+  <style>
+    :root {
+      --bg: #f6efe5;
+      --paper: #fffaf2;
+      --line: #d7c7b3;
+      --ink: #221c17;
+      --muted: #6f655b;
+      --blue: #2563eb;
+      --green: #15803d;
+      --red: #dc2626;
+      --amber: #b45309;
+      --soft-blue: #dbeafe;
+      --soft-green: #dcfce7;
+      --soft-red: #fee2e2;
+      --soft-amber: #fff7db;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+    }
+
+    main {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    h1 {
+      margin: 0 0 14px;
+      font-size: 32px;
+      font-weight: 800;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    button {
+      height: 42px;
+      border: 0;
+      border-radius: 6px;
+      padding: 0 16px;
+      background: var(--ink);
+      color: #fff;
+      cursor: pointer;
+      font-size: 16px;
+    }
+
+    button.secondary {
+      background: #76695d;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 14px 16px;
+      min-height: 98px;
+    }
+
+    .card b {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .card span {
+      font-size: 26px;
+      font-weight: 800;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 18px;
+    }
+
+    .explain {
+      border-left: 5px solid var(--blue);
+      background: #fff;
+      border-radius: 6px;
+      padding: 14px 16px;
+      font-size: 18px;
+      line-height: 1.75;
+      min-height: 180px;
+      margin-bottom: 16px;
+    }
+
+    .formula {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      padding: 16px;
+      line-height: 1.8;
+      font-size: 18px;
+      margin-bottom: 16px;
+    }
+
+    .tables {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      table-layout: fixed;
+    }
+
+    th, td {
+      border: 1px solid var(--line);
+      text-align: center;
+      padding: 8px 6px;
+      font-size: 16px;
+      transition: .2s ease;
+    }
+
+    th {
+      background: #efe3d4;
+      font-weight: 800;
+    }
+
+    td.idx {
+      width: 52px;
+      background: #faf3ea;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    tr.active-left td {
+      background: var(--soft-blue);
+      border-color: #93c5fd;
+    }
+
+    tr.active-target td {
+      background: var(--soft-amber);
+      border-color: #f7c948;
+      color: #7a5600;
+    }
+
+    tr.done td {
+      background: var(--soft-green);
+      border-color: #86efac;
+    }
+
+    .history {
+      max-height: 360px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 6px;
+      padding: 12px;
+      font-family: Consolas, monospace;
+      font-size: 14px;
+      line-height: 1.65;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 12px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .box {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+    }
+
+    .b1 { background: var(--soft-blue); }
+    .b2 { background: var(--soft-amber); }
+    .b3 { background: var(--soft-green); }
+
+    .cpot-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .cpot-card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      padding: 10px;
+      text-align: center;
+      transition: .2s ease;
+      min-height: 94px;
+    }
+
+    .cpot-card.active {
+      background: var(--soft-blue);
+      border-color: #93c5fd;
+    }
+
+    .cpot-card.used {
+      background: var(--soft-green);
+      border-color: #86efac;
+    }
+
+    .cpot-card b {
+      display: block;
+      font-size: 15px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .cpot-card span {
+      display: block;
+      font-size: 24px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .cpot-card small {
+      color: var(--muted);
+      line-height: 1.45;
+      display: block;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 22px;
+    }
+
+    @media (max-width: 980px) {
+      main { padding: 16px; }
+      .summary, .layout, .tables, .cpot-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>`cpot[col]` 和 `T.data[q]` 到底在干什么</h1>
+
+    <div class="toolbar">
+      <button id="resetBtn">重置</button>
+      <button id="nextBtn">下一步</button>
+      <button id="autoBtn" class="secondary">自动播放</button>
+    </div>
+
+    <div class="summary">
+      <div class="card">
+        <b>当前原三元组</b>
+        <span id="curTriple">-</span>
+      </div>
+      <div class="card">
+        <b>当前列号 col</b>
+        <span id="curCol">-</span>
+      </div>
+      <div class="card">
+        <b>目标位置 q = cpot[col]</b>
+        <span id="curQ">-</span>
+      </div>
+      <div class="card">
+        <b>写入后的新三元组</b>
+        <span id="newTriple">-</span>
+      </div>
+    </div>
+
+    <div class="layout">
+      <section class="panel">
+        <div id="explain" class="explain"></div>
+
+        <div class="formula">
+          当前处理原三元组 \((i, j, e)\) 时：<br>
+          1. 先取出列号：<strong>col = j</strong><br>
+          2. 再查当前行的写入指针：<strong>q = cpot[col]</strong><br>
+          3. 把它转置写入：<strong>T.data[q] = (j, i, e)</strong><br>
+          4. 最后指针后移：<strong>cpot[col]++</strong><br><br>
+          也就是说，`cpot[col]` 不是元素值，而是“这一行下一个空位置的下标”。
+        </div>
+
+        <div class="legend">
+          <span class="tag"><span class="box b1"></span>当前处理的原三元组</span>
+          <span class="tag"><span class="box b2"></span>当前即将写入的 T.data[q]</span>
+          <span class="tag"><span class="box b3"></span>已经写好的转置表项</span>
+        </div>
+
+        <div class="tables">
+          <div>
+            <h2>原三元组表 M.data</h2>
+            <table id="leftTable"></table>
+          </div>
+          <div>
+            <h2>转置表 T.data</h2>
+            <table id="rightTable"></table>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>`cpot[]` 当前状态</h2>
+        <div id="cpotGrid" class="cpot-grid"></div>
+        <div id="history" class="history"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const source = [
+      [1, 2, 12],
+      [1, 3, 9],
+      [3, 1, -3],
+      [3, 6, 14],
+      [4, 3, 24],
+      [5, 2, 18],
+      [6, 1, 15],
+      [6, 4, -7]
+    ];
+
+    const initialCpot = {
+      1: 1,
+      2: 3,
+      3: 5,
+      4: 7,
+      5: 8,
+      6: 8,
+      7: 9
+    };
+
+    const curTriple = document.getElementById("curTriple");
+    const curCol = document.getElementById("curCol");
+    const curQ = document.getElementById("curQ");
+    const newTriple = document.getElementById("newTriple");
+    const explain = document.getElementById("explain");
+    const leftTable = document.getElementById("leftTable");
+    const rightTable = document.getElementById("rightTable");
+    const cpotGrid = document.getElementById("cpotGrid");
+    const history = document.getElementById("history");
+    const resetBtn = document.getElementById("resetBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const autoBtn = document.getElementById("autoBtn");
+
+    let timer = null;
+    let state;
+
+    function reset() {
+      state = {
+        step: 0,
+        activeLeft: -1,
+        activeTarget: -1,
+        doneRightRows: [],
+        cpot: { ...initialCpot },
+        rightRows: Array.from({ length: 8 }, () => ["", "", ""]),
+        history: []
+      };
+      curTriple.textContent = "-";
+      curCol.textContent = "-";
+      curQ.textContent = "-";
+      newTriple.textContent = "-";
+      stopAuto();
+      render("初始状态：`cpot[col]` 已经提前算好。它表示“转置表第 col 行当前下一个元素该写到哪个下标位置”。现在我们还没有开始写入任何一个三元组。");
+    }
+
+    function buildTable(table, right = false) {
+      table.innerHTML = "";
+      const head = document.createElement("tr");
+      ["序号", "i", "j", "e"].forEach(text => {
+        const th = document.createElement("th");
+        th.textContent = text;
+        head.appendChild(th);
+      });
+      table.appendChild(head);
+
+      const rows = right ? state.rightRows : source;
+      rows.forEach((row, idx) => {
+        const tr = document.createElement("tr");
+        if (!right && idx === state.activeLeft) tr.className = "active-left";
+        if (right && idx === state.activeTarget) tr.className = "active-target";
+        if (right && state.doneRightRows.includes(idx)) tr.className = "done";
+
+        const idxCell = document.createElement("td");
+        idxCell.className = "idx";
+        idxCell.textContent = idx + 1;
+        tr.appendChild(idxCell);
+
+        row.forEach(value => {
+          const td = document.createElement("td");
+          td.textContent = value === "" ? "" : value;
+          tr.appendChild(td);
+        });
+
+        table.appendChild(tr);
+      });
+    }
+
+    function buildCpotGrid() {
+      cpotGrid.innerHTML = "";
+      for (let col = 1; col <= 7; col += 1) {
+        const card = document.createElement("div");
+        card.className = "cpot-card";
+        if (col === Number(curCol.textContent)) card.classList.add("active");
+        if (state.step > 0 && col < Number(curCol.textContent || 0)) card.classList.add("used");
+        card.innerHTML = `
+          <b>cpot[${col}]</b>
+          <span>${state.cpot[col]}</span>
+          <small>表示第 ${col} 行下一个元素<br>该写入 T.data[${state.cpot[col]}]</small>
+        `;
+        cpotGrid.appendChild(card);
+      }
+    }
+
+    function render(message) {
+      buildTable(leftTable, false);
+      buildTable(rightTable, true);
+      buildCpotGrid();
+      explain.innerHTML = message;
+      history.innerHTML = state.history.map((item, idx) => `${idx + 1}. ${item}`).join("<br>");
+      nextBtn.disabled = state.step >= source.length;
+    }
+
+    function nextStep() {
+      if (state.step >= source.length) return;
+
+      const idx = state.step;
+      const [i, j, e] = source[idx];
+      const col = j;
+      const q = state.cpot[col];
+      const targetIndex = q - 1;
+
+      state.activeLeft = idx;
+      state.activeTarget = targetIndex;
+
+      curTriple.textContent = `(${i},${j},${e})`;
+      curCol.textContent = String(col);
+      curQ.textContent = String(q);
+      newTriple.textContent = `(${j},${i},${e})`;
+
+      state.rightRows[targetIndex] = [j, i, e];
+      if (!state.doneRightRows.includes(targetIndex)) state.doneRightRows.push(targetIndex);
+
+      state.history.push(
+        `处理 M.data[${idx + 1}] = (${i},${j},${e})：先取列号 col = ${j}，再查 q = cpot[${j}] = ${q}，于是把 (${j},${i},${e}) 写入 T.data[${q}]。写完后 cpot[${j}] 由 ${q} 变成 ${q + 1}。`
+      );
+
+      state.cpot[col] += 1;
+      state.step += 1;
+
+      render(
+        `当前处理原三元组 <strong>(${i}, ${j}, ${e})</strong>。<br>` +
+        `它的列号是 <strong>j = ${j}</strong>，所以转置后它属于 <strong>T 的第 ${j} 行</strong>。<br>` +
+        `而 <strong>cpot[${j}] = ${q}</strong> 的含义是：<strong>T 的第 ${j} 行当前下一个元素应该写到 T.data[${q}]</strong>。<br>` +
+        `所以这一次写入的位置就是 <strong>T.data[${q}]</strong>，写进去的内容是 <strong>(${j}, ${i}, ${e})</strong>。<br>` +
+        `写完以后，这一行的“写入指针”后移，所以 <strong>cpot[${j}]++</strong>。`
+      );
+    }
+
+    function stopAuto() {
+      if (timer) clearInterval(timer);
+      timer = null;
+      autoBtn.textContent = "自动播放";
+    }
+
+    resetBtn.addEventListener("click", reset);
+    nextBtn.addEventListener("click", nextStep);
+    autoBtn.addEventListener("click", () => {
+      if (timer) {
+        stopAuto();
+      } else {
+        autoBtn.textContent = "暂停";
+        timer = setInterval(() => {
+          if (state.step >= source.length) {
+            stopAuto();
+          } else {
+            nextStep();
+          }
+        }, 1300);
+      }
+    });
+
+    reset();
+  </script>
+</body>
+</html>

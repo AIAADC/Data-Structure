@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>表达式求值可视化</title>
+  <style>
+    :root {
+      --bg: #f6f1e8;
+      --ink: #241f1a;
+      --muted: #736b61;
+      --line: #d3c7b7;
+      --paper: #fffaf0;
+      --blue: #2563eb;
+      --green: #15803d;
+      --red: #dc2626;
+      --amber: #b45309;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+    }
+
+    main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px;
+    }
+
+    h1 {
+      margin: 0 0 18px;
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: minmax(260px, 1fr) auto auto auto;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    input {
+      width: 100%;
+      height: 44px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 0 14px;
+      background: white;
+      font-size: 18px;
+    }
+
+    button {
+      height: 44px;
+      border: 0;
+      border-radius: 6px;
+      padding: 0 16px;
+      background: var(--ink);
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #7c6f62;
+    }
+
+    button:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.2fr .8fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 18px;
+    }
+
+    .expr {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      min-height: 56px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .token {
+      min-width: 34px;
+      height: 38px;
+      border: 1px solid #c9b99f;
+      border-radius: 6px;
+      background: white;
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      font-weight: 700;
+      transition: .2s ease;
+    }
+
+    .token.active {
+      background: #dbeafe;
+      border-color: var(--blue);
+      color: var(--blue);
+      transform: translateY(-3px);
+    }
+
+    .status {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .stat {
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 12px;
+      background: white;
+      min-height: 82px;
+    }
+
+    .stat b {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .stat span {
+      font-size: 22px;
+      font-weight: 800;
+    }
+
+    .explain {
+      min-height: 130px;
+      border-left: 5px solid var(--blue);
+      background: white;
+      border-radius: 6px;
+      padding: 14px 16px;
+      font-size: 18px;
+      line-height: 1.65;
+    }
+
+    .stacks {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .stack-title {
+      font-weight: 800;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+
+    .stack {
+      height: 420px;
+      border: 2px solid #334155;
+      border-top: 0;
+      background: #fffdf6;
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 6px;
+      padding: 8px;
+      justify-content: flex-start;
+    }
+
+    .cell {
+      min-height: 42px;
+      border-radius: 4px;
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      font-weight: 800;
+      border: 1px solid #d6c7a9;
+      background: #fff7d6;
+    }
+
+    .cell.num {
+      background: #dcfce7;
+      border-color: #86efac;
+      color: var(--green);
+    }
+
+    .cell.op {
+      background: #fee2e2;
+      border-color: #fca5a5;
+      color: var(--red);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: white;
+      margin-top: 14px;
+      font-size: 15px;
+    }
+
+    th,
+    td {
+      border: 1px solid var(--line);
+      padding: 7px;
+      text-align: center;
+    }
+
+    th {
+      background: #eee3d2;
+    }
+
+    .history {
+      margin-top: 14px;
+      max-height: 220px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      background: white;
+      border-radius: 6px;
+      padding: 10px;
+      font-family: Consolas, monospace;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 860px) {
+      main {
+        padding: 18px;
+      }
+
+      .toolbar,
+      .layout,
+      .status,
+      .stacks {
+        grid-template-columns: 1fr;
+      }
+
+      .stack {
+        height: 240px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>表达式求值：两个栈动态演示</h1>
+
+    <div class="toolbar">
+      <input id="exprInput" value="2+4-3*6#" aria-label="表达式">
+      <button id="resetBtn">重置</button>
+      <button id="nextBtn">下一步</button>
+      <button id="autoBtn" class="secondary">自动播放</button>
+    </div>
+
+    <div class="layout">
+      <section class="panel">
+        <div id="exprView" class="expr"></div>
+
+        <div class="status">
+          <div class="stat">
+            <b>当前读入字符</b>
+            <span id="currentToken">-</span>
+          </div>
+          <div class="stat">
+            <b>运算符栈顶</b>
+            <span id="topOp">-</span>
+          </div>
+          <div class="stat">
+            <b>优先关系</b>
+            <span id="relation">-</span>
+          </div>
+        </div>
+
+        <div id="explain" class="explain"></div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>关系</th>
+              <th>含义</th>
+              <th>动作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>&lt;</td>
+              <td>栈顶运算符优先级低</td>
+              <td>当前运算符入栈</td>
+            </tr>
+            <tr>
+              <td>&gt;</td>
+              <td>栈顶运算符应先计算</td>
+              <td>弹出运算符和两个操作数计算</td>
+            </tr>
+            <tr>
+              <td>=</td>
+              <td>括号配对或表达式结束</td>
+              <td>弹出栈顶符号，读入符号前进</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div id="history" class="history"></div>
+      </section>
+
+      <section class="panel">
+        <div class="stacks">
+          <div>
+            <div class="stack-title">操作数栈 OPND</div>
+            <div id="numStack" class="stack"></div>
+          </div>
+          <div>
+            <div class="stack-title">运算符栈 OPTR</div>
+            <div id="opStack" class="stack"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const input = document.getElementById("exprInput");
+    const exprView = document.getElementById("exprView");
+    const currentToken = document.getElementById("currentToken");
+    const topOp = document.getElementById("topOp");
+    const relationView = document.getElementById("relation");
+    const explain = document.getElementById("explain");
+    const numStackView = document.getElementById("numStack");
+    const opStackView = document.getElementById("opStack");
+    const historyView = document.getElementById("history");
+    const resetBtn = document.getElementById("resetBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const autoBtn = document.getElementById("autoBtn");
+
+    let state;
+    let timer = null;
+
+    function tokenize(expr) {
+      const tokens = [];
+      let i = 0;
+      while (i < expr.length) {
+        const ch = expr[i];
+        if (/\s/.test(ch)) {
+          i += 1;
+        } else if (/\d|\./.test(ch)) {
+          let j = i + 1;
+          while (j < expr.length && /[\d.]/.test(expr[j])) j += 1;
+          tokens.push(expr.slice(i, j));
+          i = j;
+        } else {
+          tokens.push(ch);
+          i += 1;
+        }
+      }
+      if (tokens[tokens.length - 1] !== "#") tokens.push("#");
+      return tokens;
+    }
+
+    function isNumberToken(t) {
+      return /^(\d+(\.\d*)?|\.\d+)$/.test(t);
+    }
+
+    function isOperator(t) {
+      return ["+", "-", "*", "/", "(", ")", "#"].includes(t);
+    }
+
+    function precede(a, b) {
+      if (a === "#" && b === "#") return "=";
+      if (a === "#") return "<";
+      if (a === "(" && b === ")") return "=";
+      if (a === "(") return "<";
+      if (b === "(") return "<";
+      if (b === ")") return ">";
+      if (b === "#") return ">";
+
+      const rank = { "+": 1, "-": 1, "*": 2, "/": 2 };
+      return rank[a] >= rank[b] ? ">" : "<";
+    }
+
+    function apply(a, op, b) {
+      if (op === "+") return a + b;
+      if (op === "-") return a - b;
+      if (op === "*") return a * b;
+      if (op === "/") return a / b;
+      throw new Error("未知运算符");
+    }
+
+    function reset() {
+      const tokens = tokenize(input.value);
+      state = {
+        tokens,
+        index: 0,
+        nums: [],
+        ops: ["#"],
+        done: false,
+        error: "",
+        history: []
+      };
+      stopAuto();
+      render("初始状态：运算符栈先放入 #，然后从左到右扫描表达式。");
+    }
+
+    function step() {
+      if (state.done || state.error) return;
+      const token = state.tokens[state.index];
+
+      if (isNumberToken(token)) {
+        state.nums.push(Number(token));
+        state.history.push(`读到数字 ${token}，压入操作数栈`);
+        state.index += 1;
+        render(`当前读到数字 ${token}。数字不需要比较优先级，直接压入操作数栈 OPND。`);
+        return;
+      }
+
+      if (!isOperator(token)) {
+        state.error = `非法字符：${token}`;
+        render(state.error);
+        return;
+      }
+
+      const top = state.ops[state.ops.length - 1];
+      const rel = precede(top, token);
+
+      if (rel === "<") {
+        state.ops.push(token);
+        state.history.push(`${top} < ${token}，${token} 入运算符栈`);
+        state.index += 1;
+        render(`栈顶运算符 ${top} 的优先级低于当前运算符 ${token}，所以当前运算符先入栈，等待后面的操作数。`, rel);
+        return;
+      }
+
+      if (rel === "=") {
+        state.ops.pop();
+        state.history.push(`${top} = ${token}，弹出 ${top}，当前符号前进`);
+        state.index += 1;
+        if (top === "#" && token === "#") {
+          state.done = true;
+          render(`遇到 # = #，表达式结束。最终结果是 ${state.nums[state.nums.length - 1]}。`, rel);
+        } else {
+          render(`${top} 和 ${token} 配对成功。通常是左括号和右括号配对，所以弹出 ${top}，继续向后扫描。`, rel);
+        }
+        return;
+      }
+
+      if (rel === ">") {
+        const op = state.ops.pop();
+        const b = state.nums.pop();
+        const a = state.nums.pop();
+        if (a === undefined || b === undefined) {
+          state.error = "操作数不足，表达式有误。";
+          render(state.error, rel);
+          return;
+        }
+        const result = apply(a, op, b);
+        state.nums.push(result);
+        state.history.push(`${top} > ${token}，计算 ${a} ${op} ${b} = ${result}`);
+        render(`栈顶运算符 ${top} 应该先算。弹出右操作数 ${b}、左操作数 ${a}，计算 ${a} ${op} ${b} = ${result}，结果压回操作数栈。当前读入符号 ${token} 暂时不前进，还要继续和新栈顶比较。`, rel);
+      }
+    }
+
+    function render(message, relationOverride = "") {
+      exprView.innerHTML = "";
+      state.tokens.forEach((t, idx) => {
+        const span = document.createElement("div");
+        span.className = "token" + (idx === state.index && !state.done ? " active" : "");
+        span.textContent = t;
+        exprView.appendChild(span);
+      });
+
+      const token = state.tokens[state.index] ?? "-";
+      const top = state.ops[state.ops.length - 1] ?? "-";
+      currentToken.textContent = state.done ? "#" : token;
+      topOp.textContent = top;
+      relationView.textContent = relationOverride || (isOperator(token) ? precede(top, token) : "-");
+      explain.textContent = message;
+
+      numStackView.innerHTML = "";
+      state.nums.forEach(n => {
+        const cell = document.createElement("div");
+        cell.className = "cell num";
+        cell.textContent = Number.isInteger(n) ? n : Number(n.toFixed(6));
+        numStackView.appendChild(cell);
+      });
+
+      opStackView.innerHTML = "";
+      state.ops.forEach(op => {
+        const cell = document.createElement("div");
+        cell.className = "cell op";
+        cell.textContent = op;
+        opStackView.appendChild(cell);
+      });
+
+      historyView.innerHTML = state.history.map((h, i) => `${i + 1}. ${h}`).join("<br>");
+      nextBtn.disabled = state.done || Boolean(state.error);
+    }
+
+    function stopAuto() {
+      if (timer) clearInterval(timer);
+      timer = null;
+      autoBtn.textContent = "自动播放";
+    }
+
+    resetBtn.addEventListener("click", reset);
+    nextBtn.addEventListener("click", step);
+    autoBtn.addEventListener("click", () => {
+      if (timer) {
+        stopAuto();
+      } else {
+        autoBtn.textContent = "暂停";
+        timer = setInterval(() => {
+          if (state.done || state.error) {
+            stopAuto();
+          } else {
+            step();
+          }
+        }, 900);
+      }
+    });
+
+    reset();
+  </script>
+</body>
+</html>

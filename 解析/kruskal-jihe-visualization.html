@@ -1,0 +1,1014 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kruskal 集合编号法动态可视化</title>
+  <style>
+    :root {
+      --bg: #f5eee5;
+      --paper: rgba(255, 251, 246, .97);
+      --paper-strong: #fffdfa;
+      --line: #dac9b8;
+      --ink: #241d17;
+      --muted: #6f655c;
+      --blue: #2563eb;
+      --blue-soft: #dbeafe;
+      --green: #15803d;
+      --green-soft: #dcfce7;
+      --amber: #d97706;
+      --amber-soft: #fff4d6;
+      --red: #dc2626;
+      --red-soft: #fee2e2;
+      --violet: #7c3aed;
+      --violet-soft: #ede9fe;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, #fff8ef 0, transparent 28%),
+        radial-gradient(circle at bottom right, #dbeafe 0, transparent 24%),
+        var(--bg);
+    }
+
+    main {
+      max-width: 1500px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: 34px;
+      font-weight: 900;
+    }
+
+    .lead {
+      color: var(--muted);
+      line-height: 1.85;
+      font-size: 17px;
+      margin-bottom: 18px;
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: auto auto auto auto auto 220px 1fr;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    button,
+    select {
+      height: 44px;
+      border-radius: 10px;
+      font-size: 16px;
+    }
+
+    button {
+      border: 0;
+      background: var(--ink);
+      color: #fff;
+      padding: 0 16px;
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    button.secondary {
+      background: #75685d;
+    }
+
+    select {
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 0 12px;
+      color: var(--ink);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--blue);
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .card,
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--paper);
+      backdrop-filter: blur(4px);
+    }
+
+    .card {
+      min-height: 100px;
+      padding: 14px 16px;
+    }
+
+    .card b {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+
+    .card span {
+      display: block;
+      font-size: 24px;
+      line-height: 1.25;
+      font-weight: 900;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.22fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      padding: 18px;
+    }
+
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 22px;
+    }
+
+    .explain {
+      border-left: 5px solid var(--blue);
+      background: var(--paper-strong);
+      border-radius: 10px;
+      padding: 16px 18px;
+      font-size: 18px;
+      line-height: 1.85;
+      min-height: 206px;
+      margin-bottom: 16px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .box {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+    }
+
+    .b-picked { background: var(--blue-soft); }
+    .b-check { background: var(--amber-soft); }
+    .b-accept { background: var(--green-soft); }
+    .b-reject { background: var(--red-soft); }
+
+    .graph-wrap {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: linear-gradient(180deg, #fff 0%, #fff9f4 100%);
+      padding: 14px;
+      margin-bottom: 16px;
+      overflow: hidden;
+    }
+
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .edge {
+      stroke: #b39f8d;
+      stroke-width: 3.2;
+      stroke-linecap: round;
+      transition: .28s ease;
+    }
+
+    .edge.checking {
+      stroke: var(--amber);
+      stroke-width: 5;
+      stroke-dasharray: 10 8;
+    }
+
+    .edge.accepted {
+      stroke: var(--blue);
+      stroke-width: 5.8;
+    }
+
+    .edge.rejected {
+      stroke: var(--red);
+      stroke-width: 4.8;
+      stroke-dasharray: 12 10;
+      opacity: .95;
+    }
+
+    .weight {
+      font-size: 20px;
+      font-weight: 900;
+      fill: var(--ink);
+      paint-order: stroke;
+      stroke: #fff;
+      stroke-width: 5px;
+      stroke-linejoin: round;
+    }
+
+    .node-circle {
+      fill: #fff;
+      stroke: #8f8375;
+      stroke-width: 2.8;
+      transition: .25s ease;
+    }
+
+    .node-label {
+      text-anchor: middle;
+      dominant-baseline: middle;
+      font-size: 24px;
+      font-weight: 900;
+      fill: var(--ink);
+      user-select: none;
+    }
+
+    .jihe-label {
+      font-size: 16px;
+      font-weight: 900;
+      fill: #4b5563;
+      text-anchor: middle;
+    }
+
+    .node.current .node-circle {
+      fill: var(--amber-soft);
+      stroke: var(--amber);
+      stroke-width: 5;
+    }
+
+    .node.accept .node-circle {
+      fill: var(--green-soft);
+      stroke: var(--green);
+      stroke-width: 5;
+    }
+
+    .node.reject .node-circle {
+      fill: var(--red-soft);
+      stroke: var(--red);
+      stroke-width: 5;
+    }
+
+    .hint-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .note {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--paper-strong);
+      padding: 14px 16px;
+      line-height: 1.8;
+    }
+
+    .note b {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .decision-box {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+      padding: 14px 16px;
+      min-height: 90px;
+      font-size: 18px;
+      line-height: 1.8;
+      font-weight: 800;
+    }
+
+    .decision-box.accept {
+      background: var(--green-soft);
+      border-color: #86efac;
+      color: #166534;
+    }
+
+    .decision-box.reject {
+      background: var(--red-soft);
+      border-color: #fca5a5;
+      color: #991b1b;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+    }
+
+    th,
+    td {
+      border: 1px solid var(--line);
+      padding: 10px 8px;
+      text-align: center;
+      font-size: 15px;
+    }
+
+    th {
+      background: #efe3d4;
+      font-weight: 900;
+    }
+
+    tr.current td {
+      background: var(--amber-soft);
+    }
+
+    tr.accept td {
+      background: var(--green-soft);
+    }
+
+    tr.reject td {
+      background: var(--red-soft);
+    }
+
+    .code {
+      margin-top: 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #171311;
+      color: #f8f3ec;
+      overflow: hidden;
+    }
+
+    .code-header {
+      padding: 12px 14px;
+      background: #221c18;
+      color: #d6ccc0;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .code-line {
+      display: grid;
+      grid-template-columns: 42px 1fr;
+      gap: 12px;
+      padding: 8px 14px;
+      border-left: 4px solid transparent;
+      font-size: 15px;
+      line-height: 1.7;
+      transition: .16s ease;
+    }
+
+    .code-line .no {
+      color: #8f8476;
+      text-align: right;
+      user-select: none;
+    }
+
+    .code-line.active {
+      background: rgba(37, 99, 235, .16);
+      border-left-color: var(--blue);
+    }
+
+    .group-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .group-card {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+      padding: 12px 14px;
+      line-height: 1.8;
+    }
+
+    .group-card b {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .group-chip-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip {
+      min-width: 56px;
+      height: 42px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 10px;
+      font-size: 18px;
+      font-weight: 900;
+      background: #fff;
+      animation: popIn .3s ease;
+    }
+
+    .chip.accept {
+      background: var(--green-soft);
+      border-color: #86efac;
+      color: #166534;
+    }
+
+    .chip.reject {
+      background: var(--red-soft);
+      border-color: #fca5a5;
+      color: #991b1b;
+    }
+
+    .small {
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(.86); opacity: .2; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @media (max-width: 1180px) {
+      .summary { grid-template-columns: repeat(3, 1fr); }
+      .layout { grid-template-columns: 1fr; }
+      .toolbar { grid-template-columns: 1fr 1fr 1fr; }
+    }
+
+    @media (max-width: 760px) {
+      main { padding: 16px; }
+      h1 { font-size: 28px; }
+      .summary, .hint-grid, .group-grid { grid-template-columns: 1fr; }
+      .toolbar { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Kruskal 集合编号法动态可视化</h1>
+    <div class="lead">
+      这页专门对应你 PPT 上那种 <strong>`jihe + flag`</strong> 的写法，不用并查集黑盒。
+      你会直接看到：<strong>每次拿哪条最小边</strong>、<strong>两个端点的 `jihe` 是否相同</strong>、
+      <strong>`flag` 为什么变成 1 或 2</strong>、以及 <strong>集合如何一步步合并</strong>。
+    </div>
+
+    <div class="toolbar">
+      <button id="prevBtn">上一步</button>
+      <button id="playBtn">自动播放</button>
+      <button class="secondary" id="pauseBtn">暂停</button>
+      <button class="secondary" id="nextBtn">下一步</button>
+      <button class="secondary" id="resetBtn">重置</button>
+      <select id="speedSel">
+        <option value="2600">慢速讲解</option>
+        <option value="1700" selected>正常速度</option>
+        <option value="900">快速回放</option>
+      </select>
+      <input id="slider" type="range" min="0" max="0" value="0">
+    </div>
+
+    <div class="summary">
+      <div class="card"><b>当前步骤</b><span id="stepTitle"></span></div>
+      <div class="card"><b>当前检查边</b><span id="stepEdge"></span></div>
+      <div class="card"><b>两端 jihe</b><span id="stepJihe"></span></div>
+      <div class="card"><b>本轮结论</b><span id="stepDecision"></span></div>
+      <div class="card"><b>已选边数</b><span id="stepCount"></span></div>
+      <div class="card"><b>累计权值</b><span id="stepWeight"></span></div>
+    </div>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>图上发生了什么</h2>
+        <div class="explain" id="explainBox"></div>
+
+        <div class="legend">
+          <span class="tag"><span class="box b-check"></span>本轮正在检查的边</span>
+          <span class="tag"><span class="box b-accept"></span>已选入生成树</span>
+          <span class="tag"><span class="box b-reject"></span>因成环被舍弃</span>
+          <span class="tag"><span class="box b-picked"></span>已经处理过的结构结果</span>
+        </div>
+
+        <div class="graph-wrap">
+          <svg viewBox="0 0 920 540" aria-label="Kruskal 图动画">
+            <line id="edge-1-2" class="edge" x1="454" y1="74" x2="170" y2="198"></line>
+            <line id="edge-1-3" class="edge" x1="454" y1="74" x2="454" y2="233"></line>
+            <line id="edge-1-4" class="edge" x1="454" y1="74" x2="741" y2="198"></line>
+            <line id="edge-2-3" class="edge" x1="170" y1="198" x2="454" y2="233"></line>
+            <line id="edge-2-5" class="edge" x1="170" y1="198" x2="208" y2="426"></line>
+            <line id="edge-3-4" class="edge" x1="454" y1="233" x2="741" y2="198"></line>
+            <line id="edge-3-5" class="edge" x1="454" y1="233" x2="208" y2="426"></line>
+            <line id="edge-3-6" class="edge" x1="454" y1="233" x2="694" y2="426"></line>
+            <line id="edge-4-6" class="edge" x1="741" y1="198" x2="694" y2="426"></line>
+            <line id="edge-5-6" class="edge" x1="208" y1="426" x2="694" y2="426"></line>
+
+            <text class="weight" x="300" y="118">6</text>
+            <text class="weight" x="468" y="157">1</text>
+            <text class="weight" x="605" y="118">5</text>
+            <text class="weight" x="306" y="204">5</text>
+            <text class="weight" x="156" y="324">3</text>
+            <text class="weight" x="592" y="204">5</text>
+            <text class="weight" x="318" y="344">6</text>
+            <text class="weight" x="576" y="344">4</text>
+            <text class="weight" x="736" y="325">2</text>
+            <text class="weight" x="447" y="410">6</text>
+
+            <g id="node-1" class="node">
+              <circle class="node-circle" cx="454" cy="56" r="34"></circle>
+              <text class="node-label" x="454" y="56">1</text>
+              <text class="jihe-label" id="jihe-node-1" x="454" y="108">jihe=1</text>
+            </g>
+            <g id="node-2" class="node">
+              <circle class="node-circle" cx="146" cy="208" r="34"></circle>
+              <text class="node-label" x="146" y="208">2</text>
+              <text class="jihe-label" id="jihe-node-2" x="146" y="260">jihe=2</text>
+            </g>
+            <g id="node-3" class="node">
+              <circle class="node-circle" cx="454" cy="248" r="34"></circle>
+              <text class="node-label" x="454" y="248">3</text>
+              <text class="jihe-label" id="jihe-node-3" x="454" y="300">jihe=3</text>
+            </g>
+            <g id="node-4" class="node">
+              <circle class="node-circle" cx="767" cy="208" r="34"></circle>
+              <text class="node-label" x="767" y="208">4</text>
+              <text class="jihe-label" id="jihe-node-4" x="767" y="260">jihe=4</text>
+            </g>
+            <g id="node-5" class="node">
+              <circle class="node-circle" cx="194" cy="454" r="34"></circle>
+              <text class="node-label" x="194" y="454">5</text>
+              <text class="jihe-label" id="jihe-node-5" x="194" y="506">jihe=5</text>
+            </g>
+            <g id="node-6" class="node">
+              <circle class="node-circle" cx="722" cy="454" r="34"></circle>
+              <text class="node-label" x="722" y="454">6</text>
+              <text class="jihe-label" id="jihe-node-6" x="722" y="506">jihe=6</text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="hint-grid">
+          <div class="note">
+            <b>这一刻你该盯住什么</b>
+            <div id="focusBox"></div>
+          </div>
+          <div class="note">
+            <b>算法含义</b>
+            <div id="meaningBox"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>`jihe`、`flag` 与边表</h2>
+
+        <div class="hint-grid">
+          <div class="note">
+            <b>本轮判断</b>
+            <div id="decisionBox" class="decision-box"></div>
+          </div>
+          <div class="note">
+            <b>当前已选边</b>
+            <div id="selectedBox" class="group-chip-wrap"></div>
+          </div>
+        </div>
+
+        <div class="group-grid" style="margin-bottom:16px;">
+          <div class="group-card">
+            <b>当前各顶点 `jihe`</b>
+            <div id="jiheBox" class="group-chip-wrap"></div>
+          </div>
+          <div class="group-card">
+            <b>当前连通集合</b>
+            <div id="groupBox" class="group-chip-wrap"></div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>序号</th>
+                <th>vexh</th>
+                <th>vext</th>
+                <th>weight</th>
+                <th>flag</th>
+              </tr>
+            </thead>
+            <tbody id="edgeTableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="code">
+          <div class="code-header">Kruskal（集合编号法）核心思路</div>
+          <div id="codeBox"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const nodes = {
+      1: { x: 454, y: 56 },
+      2: { x: 146, y: 208 },
+      3: { x: 454, y: 248 },
+      4: { x: 767, y: 208 },
+      5: { x: 194, y: 454 },
+      6: { x: 722, y: 454 }
+    };
+
+    const edges = [
+      { id: 0, a: 1, b: 2, w: 6 },
+      { id: 1, a: 1, b: 3, w: 1 },
+      { id: 2, a: 1, b: 4, w: 5 },
+      { id: 3, a: 2, b: 3, w: 5 },
+      { id: 4, a: 2, b: 5, w: 3 },
+      { id: 5, a: 3, b: 4, w: 5 },
+      { id: 6, a: 3, b: 5, w: 6 },
+      { id: 7, a: 3, b: 6, w: 4 },
+      { id: 8, a: 4, b: 6, w: 2 },
+      { id: 9, a: 5, b: 6, w: 6 }
+    ];
+
+    const order = edges.slice().sort((x, y) => x.w - y.w || x.id - y.id);
+
+    const codeLines = [
+      "初始化：每个顶点 jihe 各不相同，每条边 flag = 0。",
+      "在所有 flag = 0 的边里，找权值最小的一条。",
+      "若该边两端顶点的 jihe 不同，说明还不连通。",
+      "    则选中该边，令 flag = 1，并合并两个集合。",
+      "若该边两端顶点的 jihe 相同，说明已经连通。",
+      "    则舍去该边，令 flag = 2。",
+      "重复以上过程，直到选出 n - 1 条边。"
+    ];
+
+    function edgeKey(a, b) {
+      return a < b ? `${a}-${b}` : `${b}-${a}`;
+    }
+
+    function clone(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function makeGroups(jihe) {
+      const mp = {};
+      for (let i = 1; i <= 6; i++) {
+        const g = jihe[i];
+        if (!mp[g]) mp[g] = [];
+        mp[g].push(i);
+      }
+      return Object.entries(mp)
+        .sort((a, b) => Number(a[0]) - Number(b[0]))
+        .map(([id, members]) => ({ id: Number(id), members }));
+    }
+
+    function buildSteps() {
+      const jihe = { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6 };
+      const flags = {};
+      edges.forEach(edge => { flags[edge.id] = 0; });
+      const chosen = [];
+      const rejected = [];
+      const steps = [];
+      let sum = 0;
+
+      steps.push({
+        title: "初始化",
+        currentEdge: null,
+        jihe: clone(jihe),
+        flags: clone(flags),
+        chosen: clone(chosen),
+        rejected: clone(rejected),
+        count: 0,
+        sum,
+        decision: "初始状态",
+        explain: "一开始每个顶点各自单独成一个集合，所以每个顶点的 <strong>jihe</strong> 都不同。所有边都还没处理，因此每条边的 <strong>flag = 0</strong>。",
+        focus: "先抓住：`jihe` 表示当前属于哪一个集合，`flag` 表示边处理到什么状态。",
+        meaning: "Kruskal 这里不是直接看是否成环，而是通过“两个端点是否属于同一个集合”来间接判断。",
+        code: [1]
+      });
+
+      for (const edge of order) {
+        const beforeA = jihe[edge.a];
+        const beforeB = jihe[edge.b];
+
+        steps.push({
+          title: `检查边 (${edge.a}, ${edge.b})`,
+          currentEdge: edge,
+          jihe: clone(jihe),
+          flags: clone(flags),
+          chosen: clone(chosen),
+          rejected: clone(rejected),
+          count: chosen.length,
+          sum,
+          decision: "正在判断",
+          explain: `当前从所有还没处理的边中，取出最小的一条边 <strong>(${edge.a}, ${edge.b})</strong>，权值是 <strong>${edge.w}</strong>。现在要比较这两个端点的 <strong>jihe</strong>：${edge.a} 的 jihe 是 <strong>${beforeA}</strong>，${edge.b} 的 jihe 是 <strong>${beforeB}</strong>。`,
+          focus: "先别急着选或丢，只盯住这条边两端的 jihe 是否相同。",
+          meaning: "如果 jihe 不同，说明它们不连通；如果 jihe 相同，说明它们已经在同一连通块中。",
+          code: [2, 3]
+        });
+
+        if (beforeA !== beforeB) {
+          flags[edge.id] = 1;
+          chosen.push(edge);
+          sum += edge.w;
+          const oldGroup = beforeB;
+          const newGroup = beforeA;
+          for (let v = 1; v <= 6; v++) {
+            if (jihe[v] === oldGroup) {
+              jihe[v] = newGroup;
+            }
+          }
+
+          steps.push({
+            title: `选中边 (${edge.a}, ${edge.b})`,
+            currentEdge: edge,
+            jihe: clone(jihe),
+            flags: clone(flags),
+            chosen: clone(chosen),
+            rejected: clone(rejected),
+            count: chosen.length,
+            sum,
+            decision: "flag = 1，选中",
+            explain: `因为顶点 ${edge.a} 和顶点 ${edge.b} 的 <strong>jihe 不同</strong>，说明它们原来属于两个不同的连通集合，所以这条边不会形成回路，可以选中。于是把它的 <strong>flag 改成 1</strong>，并把原来属于集合 <strong>${oldGroup}</strong> 的那些顶点全部改成集合 <strong>${newGroup}</strong>。`,
+            focus: "这里最关键的是“合并集合”：不是只改一个点，而是把整个集合编号统一。",
+            meaning: "选中一条边，本质上就是把两个不同的连通块连成一个更大的连通块。",
+            code: [4]
+          });
+        } else {
+          flags[edge.id] = 2;
+          rejected.push(edge);
+
+          steps.push({
+            title: `舍弃边 (${edge.a}, ${edge.b})`,
+            currentEdge: edge,
+            jihe: clone(jihe),
+            flags: clone(flags),
+            chosen: clone(chosen),
+            rejected: clone(rejected),
+            count: chosen.length,
+            sum,
+            decision: "flag = 2，舍去",
+            explain: `因为顶点 ${edge.a} 和顶点 ${edge.b} 的 <strong>jihe 相同</strong>，说明它们本来已经连通。如果再加入边 <strong>(${edge.a}, ${edge.b})</strong>，就会形成回路，所以必须舍弃。于是把这条边的 <strong>flag 改成 2</strong>。`,
+            focus: "这里要牢牢记住：jihe 相同，不是“更亲近所以更该选”，而是“已经连通，所以不能再连”。",
+            meaning: "Kruskal 防止成环的关键，不是看图形长什么样，而是看两个端点是否已经在同一集合里。",
+            code: [5, 6]
+          });
+        }
+
+        if (chosen.length === 5) {
+          break;
+        }
+      }
+
+      steps.push({
+        title: "构造完成",
+        currentEdge: null,
+        jihe: clone(jihe),
+        flags: clone(flags),
+        chosen: clone(chosen),
+        rejected: clone(rejected),
+        count: chosen.length,
+        sum,
+        decision: "最小生成树完成",
+        explain: `现在已经选出了 <strong>${chosen.length}</strong> 条边，也就是 <strong>n - 1 = 5</strong> 条边，所以最小生成树构造完成。最终选中的边为：<strong>${chosen.map(edge => `(${edge.a},${edge.b})`).join("，")}</strong>，总权值为 <strong>${sum}</strong>。`,
+        focus: "结束标志是：已经选出 n - 1 条边，而不是所有边都必须处理完。",
+        meaning: "生成树只需要把所有顶点连通并且不成环，所以 6 个顶点只需 5 条边。",
+        code: [7]
+      });
+
+      return steps;
+    }
+
+    const steps = buildSteps();
+
+    const slider = document.getElementById("slider");
+    const playBtn = document.getElementById("playBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const speedSel = document.getElementById("speedSel");
+
+    let currentStep = 0;
+    let timer = null;
+
+    function renderCode(activeLines) {
+      const box = document.getElementById("codeBox");
+      box.innerHTML = codeLines.map((line, idx) => {
+        const no = idx + 1;
+        const active = activeLines.includes(no) ? " active" : "";
+        return `<div class="code-line${active}"><div class="no">${no}</div><div>${line}</div></div>`;
+      }).join("");
+    }
+
+    function setGraph(step) {
+      edges.forEach(edge => {
+        const line = document.getElementById(`edge-${edgeKey(edge.a, edge.b)}`);
+        line.classList.remove("checking", "accepted", "rejected");
+      });
+      for (let v = 1; v <= 6; v++) {
+        const node = document.getElementById(`node-${v}`);
+        node.classList.remove("current", "accept", "reject");
+        document.getElementById(`jihe-node-${v}`).textContent = `jihe=${step.jihe[v]}`;
+      }
+
+      step.chosen.forEach(edge => {
+        document.getElementById(`edge-${edgeKey(edge.a, edge.b)}`).classList.add("accepted");
+      });
+      step.rejected.forEach(edge => {
+        document.getElementById(`edge-${edgeKey(edge.a, edge.b)}`).classList.add("rejected");
+      });
+
+      if (step.currentEdge) {
+        const line = document.getElementById(`edge-${edgeKey(step.currentEdge.a, step.currentEdge.b)}`);
+        const flag = step.flags[step.currentEdge.id];
+        if (flag === 1) line.classList.add("accepted");
+        else if (flag === 2) line.classList.add("rejected");
+        else line.classList.add("checking");
+
+        const aNode = document.getElementById(`node-${step.currentEdge.a}`);
+        const bNode = document.getElementById(`node-${step.currentEdge.b}`);
+        if (flag === 1) {
+          aNode.classList.add("accept");
+          bNode.classList.add("accept");
+        } else if (flag === 2) {
+          aNode.classList.add("reject");
+          bNode.classList.add("reject");
+        } else {
+          aNode.classList.add("current");
+          bNode.classList.add("current");
+        }
+      }
+    }
+
+    function renderDecision(step) {
+      const box = document.getElementById("decisionBox");
+      let cls = "decision-box";
+      if (step.decision.includes("选中")) cls += " accept";
+      if (step.decision.includes("舍去")) cls += " reject";
+      box.className = cls;
+
+      if (!step.currentEdge) {
+        box.innerHTML = step.decision;
+        return;
+      }
+
+      const a = step.currentEdge.a;
+      const b = step.currentEdge.b;
+      box.innerHTML = `
+        当前边：(${a}, ${b})，权值 ${step.currentEdge.w}<br>
+        比较：jihe[${a}] = ${step.jihe[a]}，jihe[${b}] = ${step.jihe[b]}<br>
+        结论：${step.decision}
+      `;
+    }
+
+    function renderSelected(step) {
+      const box = document.getElementById("selectedBox");
+      if (!step.chosen.length) {
+        box.innerHTML = `<span class="small">当前还没有选中任何边。</span>`;
+        return;
+      }
+      box.innerHTML = step.chosen.map(edge =>
+        `<span class="chip accept">(${edge.a},${edge.b})/${edge.w}</span>`
+      ).join("");
+    }
+
+    function renderJihe(step) {
+      const box = document.getElementById("jiheBox");
+      box.innerHTML = Object.keys(step.jihe).map(v =>
+        `<span class="chip">${v}:${step.jihe[v]}</span>`
+      ).join("");
+    }
+
+    function renderGroups(step) {
+      const groups = makeGroups(step.jihe);
+      const box = document.getElementById("groupBox");
+      box.innerHTML = groups.map(group =>
+        `<span class="chip">集合${group.id}={${group.members.join(",")}}</span>`
+      ).join("");
+    }
+
+    function renderEdgeTable(step) {
+      const body = document.getElementById("edgeTableBody");
+      body.innerHTML = edges.map(edge => {
+        let cls = "";
+        if (step.currentEdge && step.currentEdge.id === edge.id) {
+          const flag = step.flags[edge.id];
+          if (flag === 1) cls = "accept";
+          else if (flag === 2) cls = "reject";
+          else cls = "current";
+        } else {
+          if (step.flags[edge.id] === 1) cls = "accept";
+          else if (step.flags[edge.id] === 2) cls = "reject";
+        }
+        return `
+          <tr class="${cls}">
+            <td>${edge.id}</td>
+            <td>${edge.a}</td>
+            <td>${edge.b}</td>
+            <td>${edge.w}</td>
+            <td>${step.flags[edge.id]}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderStep(index) {
+      currentStep = index;
+      slider.value = index;
+      const step = steps[index];
+
+      document.getElementById("stepTitle").textContent = `${index + 1} / ${steps.length} · ${step.title}`;
+      document.getElementById("stepEdge").textContent = step.currentEdge ? `(${step.currentEdge.a}, ${step.currentEdge.b}) / ${step.currentEdge.w}` : "—";
+      document.getElementById("stepJihe").textContent = step.currentEdge ? `${step.jihe[step.currentEdge.a]} 与 ${step.jihe[step.currentEdge.b]}` : "—";
+      document.getElementById("stepDecision").textContent = step.decision;
+      document.getElementById("stepCount").textContent = `${step.count} 条`;
+      document.getElementById("stepWeight").textContent = step.sum;
+      document.getElementById("explainBox").innerHTML = step.explain;
+      document.getElementById("focusBox").textContent = step.focus;
+      document.getElementById("meaningBox").textContent = step.meaning;
+
+      setGraph(step);
+      renderDecision(step);
+      renderSelected(step);
+      renderJihe(step);
+      renderGroups(step);
+      renderEdgeTable(step);
+      renderCode(step.code);
+    }
+
+    function stopPlay() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    }
+
+    function play() {
+      stopPlay();
+      timer = setInterval(() => {
+        if (currentStep >= steps.length - 1) {
+          stopPlay();
+          return;
+        }
+        renderStep(currentStep + 1);
+      }, Number(speedSel.value));
+    }
+
+    prevBtn.addEventListener("click", () => {
+      stopPlay();
+      renderStep(Math.max(0, currentStep - 1));
+    });
+    nextBtn.addEventListener("click", () => {
+      stopPlay();
+      renderStep(Math.min(steps.length - 1, currentStep + 1));
+    });
+    resetBtn.addEventListener("click", () => {
+      stopPlay();
+      renderStep(0);
+    });
+    playBtn.addEventListener("click", play);
+    pauseBtn.addEventListener("click", stopPlay);
+    speedSel.addEventListener("change", () => {
+      if (timer) play();
+    });
+    slider.max = steps.length - 1;
+    slider.addEventListener("input", e => {
+      stopPlay();
+      renderStep(Number(e.target.value));
+    });
+
+    renderStep(0);
+  </script>
+</body>
+</html>

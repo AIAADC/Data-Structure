@@ -1,0 +1,1057 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Huffman 树构造可视化</title>
+  <style>
+    :root {
+      --bg: #f6efe5;
+      --paper: rgba(255, 251, 246, .97);
+      --paper-strong: #fffdfa;
+      --line: #dbcab7;
+      --ink: #241d17;
+      --muted: #70665d;
+      --blue: #2563eb;
+      --blue-soft: #dbeafe;
+      --green: #15803d;
+      --green-soft: #dcfce7;
+      --amber: #d97706;
+      --amber-soft: #fff3d6;
+      --pink: #db2777;
+      --pink-soft: #fce7f3;
+      --violet: #7c3aed;
+      --violet-soft: #ede9fe;
+      --red: #dc2626;
+      --red-soft: #fee2e2;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+      background:
+        radial-gradient(circle at top left, #fff8ef 0, transparent 28%),
+        radial-gradient(circle at bottom right, #dbeafe 0, transparent 24%),
+        var(--bg);
+    }
+
+    main {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: 34px;
+      font-weight: 900;
+    }
+
+    .lead {
+      color: var(--muted);
+      line-height: 1.85;
+      font-size: 17px;
+      margin-bottom: 18px;
+    }
+
+    .panel,
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--paper);
+      backdrop-filter: blur(4px);
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: minmax(320px, 1.8fr) auto auto auto auto auto auto 1fr;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    input[type="text"],
+    select,
+    button {
+      height: 44px;
+      border-radius: 10px;
+      font-size: 16px;
+    }
+
+    input[type="text"],
+    select {
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 0 12px;
+      color: var(--ink);
+    }
+
+    button {
+      border: 0;
+      background: var(--ink);
+      color: #fff;
+      padding: 0 16px;
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    button.secondary { background: #76695d; }
+    button.accent { background: var(--blue); }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--blue);
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .card {
+      min-height: 100px;
+      padding: 14px 16px;
+    }
+
+    .card b {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+
+    .card span {
+      display: block;
+      font-size: 24px;
+      line-height: 1.25;
+      font-weight: 900;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      padding: 18px;
+    }
+
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 22px;
+    }
+
+    .explain {
+      border-left: 5px solid var(--blue);
+      background: var(--paper-strong);
+      border-radius: 10px;
+      padding: 16px 18px;
+      font-size: 18px;
+      line-height: 1.85;
+      min-height: 174px;
+      margin-bottom: 16px;
+    }
+
+    .hint-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .note {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--paper-strong);
+      padding: 14px 16px;
+      line-height: 1.8;
+    }
+
+    .note b {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .forest {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: linear-gradient(180deg, #fff 0%, #fff9f4 100%);
+      padding: 14px;
+      overflow-x: auto;
+      margin-bottom: 16px;
+    }
+
+    .forest-row {
+      display: inline-flex;
+      gap: 18px;
+      align-items: flex-start;
+      min-width: 100%;
+    }
+
+    .tree-card {
+      min-width: 180px;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #fff;
+      box-shadow: 0 10px 24px rgba(36, 29, 23, .06);
+      transition: transform .45s ease, box-shadow .45s ease, background-color .45s ease, border-color .45s ease, opacity .45s ease;
+      transform-origin: center bottom;
+    }
+
+    .tree-card.selected-a {
+      background: var(--amber-soft);
+      border-color: #f59e0b;
+      box-shadow: 0 12px 28px rgba(217, 119, 6, .16);
+      animation: pulseA 1s ease-in-out infinite;
+    }
+
+    .tree-card.selected-b {
+      background: var(--pink-soft);
+      border-color: #ec4899;
+      box-shadow: 0 12px 28px rgba(219, 39, 119, .16);
+      animation: pulseB 1s ease-in-out infinite;
+    }
+
+    .tree-card.new-tree {
+      background: var(--green-soft);
+      border-color: #22c55e;
+      box-shadow: 0 12px 28px rgba(21, 128, 61, .16);
+      animation: popIn .55s ease;
+    }
+
+    .tree-card.merge-dim {
+      opacity: .46;
+      transform: scale(.97);
+    }
+
+    .tree-card.merge-focus {
+      transform: translateY(-8px) scale(1.02);
+    }
+
+    .tree-caption {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 14px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .tree-svg {
+      width: 100%;
+      height: 170px;
+      display: block;
+    }
+
+    .edge {
+      stroke: #b79f87;
+      stroke-width: 2.6;
+      fill: none;
+    }
+
+    .node circle {
+      fill: #fff;
+      stroke: #8f8476;
+      stroke-width: 2.4;
+    }
+
+    .node text {
+      text-anchor: middle;
+      dominant-baseline: middle;
+      font-size: 14px;
+      font-weight: 900;
+      fill: var(--ink);
+    }
+
+    .node .name {
+      font-size: 11px;
+      fill: var(--muted);
+      font-weight: 700;
+    }
+
+    .flow {
+      display: grid;
+      grid-template-columns: 1fr 90px 1fr;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .merge-box {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+      padding: 14px;
+      min-height: 94px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      line-height: 1.7;
+      font-weight: 800;
+      transition: transform .42s ease, box-shadow .42s ease, opacity .42s ease, background-color .42s ease, border-color .42s ease;
+    }
+
+    .merge-box.a { background: var(--amber-soft); border-color: #f59e0b; }
+    .merge-box.b { background: var(--pink-soft); border-color: #ec4899; }
+    .merge-box.c { background: var(--green-soft); border-color: #22c55e; }
+    .merge-box.active {
+      transform: translateY(-6px) scale(1.02);
+      box-shadow: 0 14px 28px rgba(36, 29, 23, .1);
+    }
+    .merge-box.done {
+      animation: popIn .5s ease;
+    }
+
+    .arrow {
+      text-align: center;
+      font-size: 34px;
+      font-weight: 900;
+      color: var(--blue);
+      transition: transform .35s ease, opacity .35s ease;
+    }
+
+    .arrow.active {
+      transform: scale(1.14);
+      opacity: 1;
+    }
+
+    .arrow.idle {
+      opacity: .42;
+    }
+
+    .queue {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .queue-item {
+      min-width: 112px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #fff;
+      font-weight: 900;
+      text-align: center;
+      line-height: 1.6;
+      transition: transform .4s ease, opacity .4s ease, background-color .4s ease, border-color .4s ease;
+    }
+
+    .queue-item.a { background: var(--amber-soft); border-color: #f59e0b; }
+    .queue-item.b { background: var(--pink-soft); border-color: #ec4899; }
+    .queue-item.c { background: var(--green-soft); border-color: #22c55e; }
+    .queue-item.dim { opacity: .46; transform: scale(.96); }
+    .queue-item.raise { transform: translateY(-6px); }
+
+    .code {
+      margin-top: 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #171311;
+      color: #f8f3ec;
+      overflow: hidden;
+    }
+
+    .code-header {
+      padding: 12px 14px;
+      background: #221c18;
+      color: #d6ccc0;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .code-line {
+      display: grid;
+      grid-template-columns: 42px 1fr;
+      gap: 12px;
+      padding: 8px 14px;
+      line-height: 1.7;
+      font-size: 15px;
+      border-left: 4px solid transparent;
+      transition: .16s ease;
+    }
+
+    .code-line .no {
+      color: #8f8476;
+      text-align: right;
+      user-select: none;
+    }
+
+    .code-line.active {
+      background: rgba(37, 99, 235, .16);
+      border-left-color: var(--blue);
+    }
+
+    .merge-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+    }
+
+    .merge-table th,
+    .merge-table td {
+      border: 1px solid var(--line);
+      padding: 10px 8px;
+      text-align: center;
+      font-size: 15px;
+    }
+
+    .merge-table th {
+      background: #efe3d4;
+      font-weight: 900;
+    }
+
+    .merge-table tr.current td {
+      background: var(--blue-soft);
+    }
+
+    .merge-table tr.done td {
+      background: #f8f3ec;
+      color: #5f554c;
+    }
+
+    .codes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 10px;
+    }
+
+    .code-chip {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+      padding: 12px;
+      text-align: center;
+      line-height: 1.7;
+      font-weight: 900;
+    }
+
+    .empty {
+      color: var(--muted);
+      line-height: 1.8;
+    }
+
+    @keyframes pulseA {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-6px) scale(1.03); }
+    }
+
+    @keyframes pulseB {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-6px) scale(1.03); }
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(.86); opacity: .18; }
+      70% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @media (max-width: 1180px) {
+      .summary { grid-template-columns: repeat(3, 1fr); }
+      .layout { grid-template-columns: 1fr; }
+      .toolbar { grid-template-columns: 1fr 1fr 1fr; }
+    }
+
+    @media (max-width: 760px) {
+      main { padding: 16px; }
+      h1 { font-size: 28px; }
+      .summary { grid-template-columns: 1fr; }
+      .hint-grid, .flow { grid-template-columns: 1fr; }
+      .toolbar { grid-template-columns: 1fr 1fr; }
+      .arrow { transform: rotate(90deg); }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Huffman 树构造动态可视化</h1>
+    <div class="lead">
+      这个页面会把 <strong>Huffman 树的构造过程</strong> 一步一步演示出来：先把每个权值看成一棵单结点树，
+      然后在森林里反复选出 <strong>两个权值最小的根</strong> 合并，直到最后只剩下一棵树。
+      你可以自己改权值，也可以直接播放默认样例。
+    </div>
+
+    <div class="toolbar">
+      <input id="weightsInput" type="text" value="5, 29, 7, 8, 14, 23, 3, 11" aria-label="权值输入">
+      <button class="accent" id="buildBtn">重建样例</button>
+      <button id="prevBtn">上一步</button>
+      <button id="playBtn">自动播放</button>
+      <button class="secondary" id="pauseBtn">暂停</button>
+      <button class="secondary" id="nextBtn">下一步</button>
+      <button class="secondary" id="resetBtn">重置</button>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <select id="speedSel">
+          <option value="2600">慢速讲解</option>
+          <option value="1700" selected>正常速度</option>
+          <option value="900">快速回放</option>
+        </select>
+        <input id="slider" type="range" min="0" max="0" value="0">
+      </div>
+    </div>
+
+    <div class="summary">
+      <div class="card"><b>当前步骤</b><span id="stepTitle"></span></div>
+      <div class="card"><b>当前最小两棵树</b><span id="stepSelected"></span></div>
+      <div class="card"><b>新生成根权值</b><span id="stepNewWeight"></span></div>
+      <div class="card"><b>森林剩余树数</b><span id="stepForestCount"></span></div>
+      <div class="card"><b>当前最小堆视角</b><span id="stepQueue"></span></div>
+      <div class="card"><b>最终根权值</b><span id="stepRoot"></span></div>
+    </div>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>森林变化</h2>
+        <div class="explain" id="explainBox"></div>
+
+        <div class="hint-grid">
+          <div class="note">
+            <b>这一刻你要盯住什么</b>
+            <div id="focusBox"></div>
+          </div>
+          <div class="note">
+            <b>算法含义</b>
+            <div id="meaningBox"></div>
+          </div>
+        </div>
+
+        <div class="forest">
+          <div class="forest-row" id="forestBox"></div>
+        </div>
+
+        <div class="flow">
+          <div class="merge-box a" id="pickABox"></div>
+          <div class="arrow">+</div>
+          <div class="merge-box b" id="pickBBox"></div>
+          <div class="arrow">↓</div>
+          <div class="merge-box c" id="newBox" style="grid-column:1 / span 3;"></div>
+        </div>
+
+        <div class="note">
+          <b>当前有序权值队列</b>
+          <div id="queueBox" class="queue"></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>步骤与编码</h2>
+
+        <div class="code">
+          <div class="code-header">Huffman 树构造核心思路</div>
+          <div id="codeBox"></div>
+        </div>
+
+        <h2 style="margin-top:16px;">合并记录</h2>
+        <table class="merge-table">
+          <thead>
+            <tr>
+              <th>轮次</th>
+              <th>选中的两个最小权值</th>
+              <th>新根权值</th>
+              <th>森林规模变化</th>
+            </tr>
+          </thead>
+          <tbody id="mergeTableBody"></tbody>
+        </table>
+
+        <h2 style="margin-top:16px;">最终 Huffman 编码</h2>
+        <div class="note">
+          <b>规则提醒</b>
+          从根往左走记 <strong>0</strong>，往右走记 <strong>1</strong>。走到某个叶子时，沿途得到的 0/1 串就是它的 Huffman 编码。
+        </div>
+        <div id="codesBox" class="codes-grid" style="margin-top:12px;"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const codeLines = [
+      "把每个权值看成一棵只含根结点的二叉树。",
+      "把这 n 棵树放入森林，并按根权值从小到大组织。",
+      "当森林中树的个数大于 1 时重复：",
+      "    选出根权值最小的两棵树 x 和 y。",
+      "    新建结点 z，令 z.weight = x.weight + y.weight。",
+      "    令 x 为 z 的左子树，y 为 z 的右子树。",
+      "    从森林中删除 x 和 y，再把 z 加回森林。",
+      "最后森林中剩下的唯一一棵树，就是 Huffman 树。"
+    ];
+
+    const weightsInput = document.getElementById("weightsInput");
+    const buildBtn = document.getElementById("buildBtn");
+    const prevBtn = document.getElementById("prevBtn");
+    const playBtn = document.getElementById("playBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const speedSel = document.getElementById("speedSel");
+    const slider = document.getElementById("slider");
+
+    let model = null;
+    let currentStep = 0;
+    let timer = null;
+
+    function labelsForCount(n) {
+      const labels = [];
+      for (let i = 0; i < n; i++) {
+        let num = i;
+        let label = "";
+        do {
+          label = String.fromCharCode(65 + (num % 26)) + label;
+          num = Math.floor(num / 26) - 1;
+        } while (num >= 0);
+        labels.push(label);
+      }
+      return labels;
+    }
+
+    function parseWeights() {
+      const values = weightsInput.value
+        .split(/[,，\s]+/)
+        .map(item => item.trim())
+        .filter(Boolean)
+        .map(Number)
+        .filter(num => Number.isFinite(num) && num > 0);
+
+      if (values.length < 2) {
+        return [5, 29, 7, 8, 14, 23, 3, 11];
+      }
+      return values;
+    }
+
+    function buildModel(weights) {
+      const labels = labelsForCount(weights.length);
+      const nodes = {};
+      let internalIndex = 1;
+
+      weights.forEach((weight, i) => {
+        const id = "L" + i;
+        nodes[id] = {
+          id,
+          name: labels[i],
+          weight,
+          left: null,
+          right: null,
+          leaf: true
+        };
+      });
+
+      let forest = Object.keys(nodes);
+      const sortForest = ids => ids.slice().sort((a, b) => {
+        const wa = nodes[a].weight;
+        const wb = nodes[b].weight;
+        if (wa !== wb) return wa - wb;
+        return a.localeCompare(b);
+      });
+
+      forest = sortForest(forest);
+      const steps = [{
+        title: "初始化森林",
+        phase: "init",
+        mergeRound: 0,
+        stage: "init",
+        forestBefore: sortForest(forest),
+        forestAfter: sortForest(forest),
+        selected: [],
+        newId: null,
+        explain: `现在有 ${weights.length} 个权值，所以先建立 ${weights.length} 棵只有根结点的小树。每个叶子结点本身就是一棵树，然后把它们一起放进森林里。`,
+        focus: "先把“森林”这个概念抓住：此刻不是一棵树，而是很多棵彼此独立的小树。",
+        meaning: "Huffman 算法不是直接从根往下长，而是从很多个叶子开始，反复向上合并。",
+        code: [1, 2]
+      }];
+
+      const merges = [];
+
+      while (forest.length > 1) {
+        forest = sortForest(forest);
+        const before = sortForest(forest);
+        const a = before[0];
+        const b = before[1];
+        const newId = "N" + internalIndex++;
+        nodes[newId] = {
+          id: newId,
+          name: "N" + (internalIndex - 1),
+          weight: nodes[a].weight + nodes[b].weight,
+          left: a,
+          right: b,
+          leaf: false
+        };
+
+        const after = sortForest(before.slice(2).concat(newId));
+        merges.push({
+          a, b, newId,
+          weightA: nodes[a].weight,
+          weightB: nodes[b].weight,
+          newWeight: nodes[newId].weight,
+          beforeCount: before.length,
+          afterCount: after.length
+        });
+
+        steps.push({
+          title: `第 ${merges.length} 轮：选最小`,
+          phase: "merge",
+          mergeRound: merges.length,
+          stage: "pick",
+          forestBefore: before,
+          forestAfter: after,
+          selected: [a, b],
+          newId,
+          explain: `先看当前森林中所有根权值，选出最小的两棵树：<strong>${nodes[a].weight}</strong> 和 <strong>${nodes[b].weight}</strong>。Huffman 算法每一轮都先做这个选择。`,
+          focus: "先别急着合并，只盯住“当前最小的两个”是谁。",
+          meaning: "这是 Huffman 算法的贪心选择步骤。总是优先取最轻的两棵树。",
+          code: [3, 4]
+        });
+
+        steps.push({
+          title: `第 ${merges.length} 轮：生成新根`,
+          phase: "merge",
+          mergeRound: merges.length,
+          stage: "combine",
+          forestBefore: before,
+          forestAfter: after,
+          selected: [a, b],
+          newId,
+          explain: `把这两棵最小的树合并成一棵新树。新根结点的权值等于左右子树根权值之和：<strong>${nodes[newId].weight} = ${nodes[a].weight} + ${nodes[b].weight}</strong>。`,
+          focus: "观察新根权值是怎么来的：就是两个最小值直接相加。",
+          meaning: "新树把原来两棵树包起来，原来较小的权值会被放到更深一层。",
+          code: [5, 6]
+        });
+
+        steps.push({
+          title: `第 ${merges.length} 轮：放回森林`,
+          phase: "merge",
+          mergeRound: merges.length,
+          stage: "insert",
+          forestBefore: before,
+          forestAfter: after,
+          selected: [],
+          newId,
+          explain: `现在从森林中删除刚才那两棵树，再把新树 <strong>${nodes[newId].weight}</strong> 放回去。森林中的树数因此减少 1。`,
+          focus: "看森林规模变化：每合并一次，树的总数就少 1。",
+          meaning: "这一步相当于更新最小堆或有序森林，为下一轮重新准备候选树。",
+          code: [7]
+        });
+
+        forest = after;
+      }
+
+      const rootId = forest[0];
+      const codes = {};
+      function dfs(id, path) {
+        const node = nodes[id];
+        if (node.leaf) {
+          codes[node.name] = { weight: node.weight, code: path || "0" };
+          return;
+        }
+        dfs(node.left, path + "0");
+        dfs(node.right, path + "1");
+      }
+      dfs(rootId, "");
+
+      steps.push({
+        title: "构造完成",
+        phase: "done",
+        mergeRound: merges.length + 1,
+        stage: "done",
+        forestBefore: [rootId],
+        forestAfter: [rootId],
+        selected: [],
+        newId: rootId,
+        explain: `现在森林里只剩下一棵树了，它的根权值是 <strong>${nodes[rootId].weight}</strong>。这棵树就是 Huffman 树。接下来只要从根出发，沿左边记 0、右边记 1，就能得到每个叶子的 Huffman 编码。`,
+        focus: "看到“森林只剩一棵树”，你就知道构造结束了。",
+        meaning: "Huffman 树构造结束后，路径越长的叶子一般权值越小，路径越短的叶子一般权值越大。",
+        code: [8]
+      });
+
+      return { nodes, steps, merges, rootId, codes };
+    }
+
+    function treeDepth(id) {
+      const node = model.nodes[id];
+      if (!node || node.leaf) return 1;
+      return 1 + Math.max(treeDepth(node.left), treeDepth(node.right));
+    }
+
+    function leafCount(id) {
+      const node = model.nodes[id];
+      if (!node || node.leaf) return 1;
+      return leafCount(node.left) + leafCount(node.right);
+    }
+
+    function layoutTree(id) {
+      const positions = [];
+      const edges = [];
+      let xCursor = 0;
+      const levelGapY = 54;
+      const leafGapX = 46;
+
+      function walk(nodeId, depth) {
+        const node = model.nodes[nodeId];
+        if (!node) return null;
+
+        let x;
+        if (node.leaf) {
+          x = xCursor;
+          xCursor += leafGapX;
+        } else {
+          const left = walk(node.left, depth + 1);
+          const right = walk(node.right, depth + 1);
+          x = (left.x + right.x) / 2;
+          edges.push({ from: nodeId, to: node.left });
+          edges.push({ from: nodeId, to: node.right });
+        }
+
+        const y = depth * levelGapY + 24;
+        positions.push({ id: nodeId, x, y });
+        return { x, y };
+      }
+
+      walk(id, 0);
+      const width = Math.max(140, xCursor + 10);
+      const height = treeDepth(id) * levelGapY + 24;
+      return { positions, edges, width, height };
+    }
+
+    function nodeDisplay(id) {
+      const node = model.nodes[id];
+      return `${node.name}(${node.weight})`;
+    }
+
+    function renderCode(activeLines) {
+      const box = document.getElementById("codeBox");
+      box.innerHTML = codeLines.map((line, idx) => {
+        const no = idx + 1;
+        const active = activeLines.includes(no) ? " active" : "";
+        return `<div class="code-line${active}"><div class="no">${no}</div><div>${line}</div></div>`;
+      }).join("");
+    }
+
+    function renderForest(step) {
+      const forestIds = (step.phase === "merge" && step.stage !== "insert") ? step.forestBefore : step.forestAfter;
+      const selected = step.selected || [];
+      const newId = step.newId;
+
+      const html = forestIds.map(id => {
+        const layout = layoutTree(id);
+        const selectedClass = selected[0] === id ? " selected-a" : selected[1] === id ? " selected-b" : "";
+        const newClass = ((step.stage === "insert" || step.phase === "done") && id === newId) ? " new-tree" : "";
+        const dimClass = step.stage === "combine" && !selected.includes(id) ? " merge-dim" : "";
+        const focusClass = step.stage === "combine" && selected.includes(id) ? " merge-focus" : "";
+
+        const positionsMap = Object.fromEntries(layout.positions.map(p => [p.id, p]));
+        const edgesSvg = layout.edges.map(edge => {
+          const from = positionsMap[edge.from];
+          const to = positionsMap[edge.to];
+          return `<line class="edge" x1="${from.x + 28}" y1="${from.y + 18}" x2="${to.x + 28}" y2="${to.y - 18}"></line>`;
+        }).join("");
+
+        const nodesSvg = layout.positions.map(pos => {
+          const node = model.nodes[pos.id];
+          return `
+            <g class="node">
+              <circle cx="${pos.x + 28}" cy="${pos.y}" r="19"></circle>
+              <text x="${pos.x + 28}" y="${pos.y - 2}">${node.weight}</text>
+              <text class="name" x="${pos.x + 28}" y="${pos.y + 28}">${node.leaf ? node.name : node.name}</text>
+            </g>
+          `;
+        }).join("");
+
+        return `
+          <div class="tree-card${selectedClass}${newClass}${dimClass}${focusClass}">
+            <div class="tree-caption">
+              <span>${model.nodes[id].leaf ? "叶子树" : "子树"}</span>
+              <span>根权值 ${model.nodes[id].weight}</span>
+            </div>
+            <svg class="tree-svg" viewBox="0 0 ${layout.width} ${Math.max(layout.height, 160)}">
+              ${edgesSvg}
+              ${nodesSvg}
+            </svg>
+          </div>
+        `;
+      }).join("");
+
+      document.getElementById("forestBox").innerHTML = html || `<div class="empty">当前没有可显示的树。</div>`;
+    }
+
+    function renderMergeFlow(step) {
+      const pickA = document.getElementById("pickABox");
+      const pickB = document.getElementById("pickBBox");
+      const newBox = document.getElementById("newBox");
+
+      if (step.phase !== "merge") {
+        if (step.phase === "init") {
+          pickA.className = "merge-box a";
+          pickB.className = "merge-box b";
+          newBox.className = "merge-box c";
+          pickA.innerHTML = "还没有开始合并";
+          pickB.innerHTML = "先观察初始森林";
+          newBox.innerHTML = "每个权值先单独成为一棵树";
+        } else {
+          pickA.className = "merge-box a";
+          pickB.className = "merge-box b";
+          newBox.className = "merge-box c done";
+          pickA.innerHTML = "所有合并已完成";
+          pickB.innerHTML = `最终只剩根权值 ${model.nodes[model.rootId].weight}`;
+          newBox.innerHTML = "现在已经得到完整的 Huffman 树";
+        }
+        document.querySelectorAll(".arrow").forEach(el => el.className = "arrow idle");
+        return;
+      }
+
+      const [a, b] = step.selected;
+      pickA.className = `merge-box a${step.stage === "pick" || step.stage === "combine" ? " active" : ""}`;
+      pickB.className = `merge-box b${step.stage === "pick" || step.stage === "combine" ? " active" : ""}`;
+      newBox.className = `merge-box c${step.stage === "combine" || step.stage === "insert" ? " done" : ""}`;
+      pickA.innerHTML = `左子树<br><strong>${nodeDisplay(a)}</strong>`;
+      pickB.innerHTML = `右子树<br><strong>${nodeDisplay(b)}</strong>`;
+      newBox.innerHTML = `新结点 ${model.nodes[step.newId].name}<br><strong>${model.nodes[step.newId].weight} = ${model.nodes[a].weight} + ${model.nodes[b].weight}</strong>`;
+      const arrows = document.querySelectorAll(".arrow");
+      arrows[0].className = `arrow ${step.stage === "pick" ? "idle" : "active"}`;
+      arrows[1].className = `arrow ${step.stage === "combine" || step.stage === "insert" ? "active" : "idle"}`;
+    }
+
+    function renderQueue(step) {
+      const ids = (step.phase === "merge" && step.stage !== "insert") ? step.forestBefore : step.forestAfter;
+      const selected = step.selected || [];
+      const html = ids.map(id => {
+        let cls = "";
+        if (selected[0] === id) cls += " a raise";
+        else if (selected[1] === id) cls += " b raise";
+        else if ((step.stage === "insert" || step.phase === "done") && id === step.newId) cls += " c";
+        else if (step.stage === "combine") cls += " dim";
+        return `<div class="queue-item${cls}">${model.nodes[id].name}<br>${model.nodes[id].weight}</div>`;
+      }).join("");
+      document.getElementById("queueBox").innerHTML = html || `<div class="empty">队列为空。</div>`;
+    }
+
+    function renderMergeTable() {
+      const body = document.getElementById("mergeTableBody");
+      body.innerHTML = model.merges.map((merge, idx) => {
+        const round = idx + 1;
+        const currentRound = model.steps[currentStep].mergeRound || 0;
+        const cls = currentRound === round ? "current" : currentRound > round ? "done" : "";
+        return `
+          <tr class="${cls}">
+            <td>${idx + 1}</td>
+            <td>${nodeDisplay(merge.a)} + ${nodeDisplay(merge.b)}</td>
+            <td>${merge.newWeight}</td>
+            <td>${merge.beforeCount} → ${merge.afterCount}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderCodes() {
+      const box = document.getElementById("codesBox");
+      if (currentStep !== model.steps.length - 1) {
+        box.innerHTML = `<div class="empty">等整棵 Huffman 树构造完成后，这里会显示每个叶子的编码。</div>`;
+        return;
+      }
+
+      const entries = Object.entries(model.codes).sort((a, b) => a[0].localeCompare(b[0]));
+      box.innerHTML = entries.map(([name, info]) => `
+        <div class="code-chip">
+          ${name}<br>
+          权值 ${info.weight}<br>
+          编码 ${info.code}
+        </div>
+      `).join("");
+    }
+
+    function updateSummary(step) {
+      document.getElementById("stepTitle").textContent = `${currentStep + 1} / ${model.steps.length} · ${step.title}`;
+      document.getElementById("stepSelected").textContent = step.selected.length
+        ? `${model.nodes[step.selected[0]].weight} 和 ${model.nodes[step.selected[1]].weight}`
+        : (step.phase === "init" ? "尚未选取" : step.stage === "insert" ? "已合并放回" : "构造完成");
+      document.getElementById("stepNewWeight").textContent = step.newId
+        ? model.nodes[step.newId].weight
+        : "—";
+      document.getElementById("stepForestCount").textContent = `${step.forestAfter.length} 棵`;
+      document.getElementById("stepQueue").textContent = ((step.phase === "merge" && step.stage !== "insert") ? step.forestBefore : step.forestAfter)
+        .map(id => model.nodes[id].weight)
+        .join(" < ");
+      document.getElementById("stepRoot").textContent = model.nodes[model.rootId].weight;
+      document.getElementById("explainBox").innerHTML = step.explain;
+      document.getElementById("focusBox").textContent = step.focus;
+      document.getElementById("meaningBox").textContent = step.meaning;
+    }
+
+    function renderStep(index) {
+      currentStep = index;
+      slider.value = index;
+      const step = model.steps[index];
+
+      updateSummary(step);
+      renderCode(step.code);
+      renderForest(step);
+      renderMergeFlow(step);
+      renderQueue(step);
+      renderMergeTable();
+      renderCodes();
+    }
+
+    function stopPlay() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    }
+
+    function play() {
+      stopPlay();
+      timer = setInterval(() => {
+        if (currentStep >= model.steps.length - 1) {
+          stopPlay();
+          return;
+        }
+        renderStep(currentStep + 1);
+      }, Number(speedSel.value) / 2.4);
+    }
+
+    function rebuild() {
+      stopPlay();
+      model = buildModel(parseWeights());
+      slider.max = model.steps.length - 1;
+      slider.value = 0;
+      renderStep(0);
+    }
+
+    buildBtn.addEventListener("click", rebuild);
+    prevBtn.addEventListener("click", () => {
+      stopPlay();
+      renderStep(Math.max(0, currentStep - 1));
+    });
+    nextBtn.addEventListener("click", () => {
+      stopPlay();
+      renderStep(Math.min(model.steps.length - 1, currentStep + 1));
+    });
+    resetBtn.addEventListener("click", () => {
+      stopPlay();
+      renderStep(0);
+    });
+    playBtn.addEventListener("click", play);
+    pauseBtn.addEventListener("click", stopPlay);
+    speedSel.addEventListener("change", () => {
+      if (timer) play();
+    });
+    slider.addEventListener("input", e => {
+      stopPlay();
+      renderStep(Number(e.target.value));
+    });
+
+    rebuild();
+  </script>
+</body>
+</html>

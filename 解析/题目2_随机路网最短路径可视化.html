@@ -1,0 +1,1241 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>随机路网最短路径可视化</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --panel: #ffffff;
+      --panel-2: #eef3f6;
+      --ink: #17222b;
+      --muted: #65717d;
+      --line: #d8e0e7;
+      --road: #8a98a8;
+      --road-soft: rgba(138, 152, 168, .28);
+      --path: #f2b84b;
+      --path-dark: #c98116;
+      --start: #1b8f6a;
+      --end: #d64d3f;
+      --way: #4f6fc9;
+      --seen: #7c8da0;
+      --active: #14a8c4;
+      --shadow: 0 16px 40px rgba(31, 43, 54, .12);
+      --radius: 8px;
+      font-family: "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        linear-gradient(180deg, rgba(246, 247, 249, .92), rgba(235, 240, 242, .94)),
+        repeating-linear-gradient(90deg, rgba(23, 34, 43, .04) 0 1px, transparent 1px 88px),
+        repeating-linear-gradient(0deg, rgba(23, 34, 43, .035) 0 1px, transparent 1px 88px);
+    }
+
+    button, input, textarea {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 340px minmax(560px, 1fr) 360px;
+      gap: 18px;
+      min-height: 100vh;
+      padding: 18px;
+    }
+
+    .panel {
+      background: rgba(255, 255, 255, .92);
+      border: 1px solid rgba(216, 224, 231, .9);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .left, .right {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-height: calc(100vh - 36px);
+    }
+
+    .brand {
+      padding: 20px 20px 18px;
+      color: white;
+      background:
+        linear-gradient(135deg, rgba(18, 102, 116, .95), rgba(34, 126, 94, .96)),
+        radial-gradient(circle at 78% 12%, rgba(255, 255, 255, .22), transparent 34%);
+    }
+
+    .brand h1 {
+      margin: 0 0 9px;
+      font-size: 25px;
+      line-height: 1.18;
+      font-weight: 750;
+      letter-spacing: 0;
+    }
+
+    .brand p {
+      margin: 0;
+      color: rgba(255, 255, 255, .82);
+      line-height: 1.6;
+      font-size: 14px;
+    }
+
+    .section {
+      padding: 16px;
+    }
+
+    .section + .section {
+      border-top: 1px solid var(--line);
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 13px;
+    }
+
+    .section-title h2 {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.25;
+    }
+
+    .tiny {
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    label {
+      color: #46535e;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    input, textarea {
+      width: 100%;
+      border: 1px solid #cbd6df;
+      border-radius: 7px;
+      background: #fbfcfd;
+      color: var(--ink);
+      outline: none;
+      padding: 10px 11px;
+      font-size: 14px;
+    }
+
+    textarea {
+      min-height: 76px;
+      resize: vertical;
+      line-height: 1.55;
+    }
+
+    input:focus, textarea:focus {
+      border-color: #2095ad;
+      box-shadow: 0 0 0 3px rgba(32, 149, 173, .14);
+    }
+
+    .primary {
+      width: 100%;
+      margin-top: 12px;
+      padding: 11px 12px;
+      background: #126674;
+      color: #fff;
+      font-weight: 800;
+      box-shadow: 0 10px 22px rgba(18, 102, 116, .20);
+    }
+
+    .secondary {
+      padding: 10px 12px;
+      background: #e8eef3;
+      color: #23313c;
+      font-weight: 800;
+    }
+
+    .danger {
+      background: #f7e9e7;
+      color: #ad382b;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    .toolbar button {
+      flex: 1 1 92px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 9px;
+      margin-top: 12px;
+    }
+
+    .stat {
+      padding: 11px 10px;
+      border-radius: 7px;
+      background: var(--panel-2);
+      border: 1px solid #d7e0e7;
+    }
+
+    .stat b {
+      display: block;
+      font-size: 20px;
+      line-height: 1.1;
+    }
+
+    .stat span {
+      display: block;
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .map-panel {
+      position: relative;
+      min-height: calc(100vh - 36px);
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+    }
+
+    .map-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 15px 18px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, .82);
+    }
+
+    .map-title h2 {
+      margin: 0 0 4px;
+      font-size: 19px;
+    }
+
+    .map-title p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px 13px;
+      color: #46535e;
+      font-size: 12px;
+    }
+
+    .legend i {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      margin-right: 5px;
+      border-radius: 50%;
+      vertical-align: -1px;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      min-height: 520px;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, .66), rgba(239, 244, 247, .70)),
+        repeating-linear-gradient(45deg, rgba(23, 34, 43, .035) 0 1px, transparent 1px 38px);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .floating {
+      position: absolute;
+      left: 16px;
+      bottom: 16px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(92px, auto));
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .badge {
+      padding: 9px 11px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, .88);
+      border: 1px solid rgba(216, 224, 231, .88);
+      box-shadow: 0 8px 22px rgba(31, 43, 54, .12);
+      font-size: 12px;
+    }
+
+    .badge b {
+      display: block;
+      color: #182630;
+      font-size: 15px;
+      margin-bottom: 3px;
+    }
+
+    .map-bottom {
+      padding: 12px 18px;
+      border-top: 1px solid var(--line);
+      background: #fff;
+    }
+
+    .path-line {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .path-node {
+      flex: 0 0 auto;
+      padding: 7px 10px;
+      border-radius: 7px;
+      background: #edf2f6;
+      color: #1d2c36;
+      font-weight: 800;
+      font-size: 13px;
+      border: 1px solid #d7e0e7;
+    }
+
+    .arrow {
+      color: var(--muted);
+      font-weight: 900;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      padding: 8px;
+      border-bottom: 1px solid var(--line);
+      background: #f8fafb;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 9px 8px;
+      background: transparent;
+      color: #44515c;
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .tab.active {
+      background: #dde9ee;
+      color: #0f5b67;
+    }
+
+    .tab-page {
+      display: none;
+      padding: 14px;
+      min-height: 248px;
+      max-height: calc(100vh - 413px);
+      overflow: auto;
+    }
+
+    .tab-page.active {
+      display: block;
+    }
+
+    .result {
+      padding: 14px;
+      background: #f9fbfc;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .result h2 {
+      margin: 0 0 9px;
+      font-size: 16px;
+    }
+
+    .total {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 7px;
+      background: #fff6e3;
+      border: 1px solid #f0d7a2;
+      color: #704307;
+      margin-bottom: 10px;
+    }
+
+    .total b {
+      font-size: 26px;
+      line-height: 1;
+    }
+
+    .segments {
+      display: grid;
+      gap: 8px;
+    }
+
+    .segment {
+      padding: 10px 11px;
+      border-radius: 7px;
+      background: #eef3f6;
+      border: 1px solid #d7e0e7;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .segment b {
+      color: #0f5b67;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    th, td {
+      border-bottom: 1px solid #e1e7ec;
+      padding: 7px 6px;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: #f7fafb;
+      z-index: 1;
+      color: #41505b;
+    }
+
+    .log {
+      display: grid;
+      gap: 7px;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .log-item {
+      padding: 9px 10px;
+      border-left: 3px solid #b7c6d1;
+      background: #f6f8fa;
+      border-radius: 0 7px 7px 0;
+    }
+
+    .log-item.active {
+      border-left-color: var(--active);
+      background: #eaf8fb;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .mini-list {
+      margin: 0;
+      padding-left: 18px;
+      color: #46535e;
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    @media (max-width: 1240px) {
+      .app {
+        grid-template-columns: 320px minmax(520px, 1fr);
+      }
+
+      .right {
+        grid-column: 1 / -1;
+        min-height: auto;
+      }
+
+      .tab-page {
+        max-height: 420px;
+      }
+    }
+
+    @media (max-width: 860px) {
+      .app {
+        grid-template-columns: 1fr;
+        padding: 10px;
+      }
+
+      .left, .right, .map-panel {
+        min-height: auto;
+      }
+
+      .canvas-wrap {
+        min-height: 62vh;
+      }
+
+      .map-top {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .legend {
+        justify-content: flex-start;
+      }
+
+      .floating {
+        position: static;
+        grid-template-columns: repeat(2, 1fr);
+        padding: 10px;
+        background: #fff;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <aside class="left">
+      <section class="panel">
+        <div class="brand">
+          <h1>随机路网最短路径系统</h1>
+          <p>生成不少于 50 个节点的连通路网，计算两点最短路径，并支持有序途径点分段求解。</p>
+        </div>
+        <div class="section">
+          <div class="section-title">
+            <h2>路网生成</h2>
+            <span class="tiny">连通无向带权图</span>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="nodeCount">节点数</label>
+              <input id="nodeCount" type="number" min="50" max="200" value="72">
+            </div>
+            <div class="field">
+              <label for="extraEdges">额外连边</label>
+              <input id="extraEdges" type="number" min="0" value="120">
+            </div>
+            <div class="field">
+              <label for="minWeight">最小边权</label>
+              <input id="minWeight" type="number" min="1" value="1">
+            </div>
+            <div class="field">
+              <label for="maxWeight">最大边权</label>
+              <input id="maxWeight" type="number" min="1" value="99">
+            </div>
+            <div class="field">
+              <label for="seed">随机种子</label>
+              <input id="seed" type="number" min="1" value="20260508">
+            </div>
+            <div class="field">
+              <label for="showWeights">显示边权</label>
+              <input id="showWeights" type="checkbox" checked>
+            </div>
+          </div>
+          <button class="primary" id="generateBtn">生成新路网</button>
+          <div class="stats">
+            <div class="stat"><b id="statN">0</b><span>节点</span></div>
+            <div class="stat"><b id="statE">0</b><span>无向边</span></div>
+            <div class="stat"><b id="statDensity">0%</b><span>密度</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="section">
+          <div class="section-title">
+            <h2>路径查询</h2>
+            <span class="tiny">途径点按输入顺序</span>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="startNode">起点</label>
+              <input id="startNode" type="number" min="1" value="1">
+            </div>
+            <div class="field">
+              <label for="endNode">终点</label>
+              <input id="endNode" type="number" min="1" value="50">
+            </div>
+          </div>
+          <div class="field" style="margin-top:10px">
+            <label for="waypoints">途径点，可输入 1 个或多个</label>
+            <textarea id="waypoints" placeholder="例如：8 20 5"></textarea>
+          </div>
+          <div class="toolbar">
+            <button class="primary" id="solveBtn">计算最短路径</button>
+            <button class="secondary" id="animateBtn">演示步骤</button>
+            <button class="secondary" id="randomQueryBtn">随机选点</button>
+            <button class="secondary danger" id="clearWayBtn">清空途径点</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="section">
+          <div class="section-title">
+            <h2>算法对应</h2>
+          </div>
+          <ul class="mini-list">
+            <li>先生成随机生成树，保证路网整体连通。</li>
+            <li>再加入额外随机边，模拟城市道路冗余连接。</li>
+            <li>每段路径使用邻接矩阵版 Dijkstra，复杂度 O(n²)。</li>
+            <li>多个途径点按 起点 → P1 → P2 → 终点 分段拼接。</li>
+          </ul>
+        </div>
+      </section>
+    </aside>
+
+    <section class="panel map-panel">
+      <header class="map-top">
+        <div class="map-title">
+          <h2>路网画布</h2>
+          <p id="subtitle">点击“生成新路网”后可查看节点、道路、边权和最短路径高亮。</p>
+        </div>
+        <div class="legend">
+          <span><i style="background:var(--start)"></i>起点</span>
+          <span><i style="background:var(--end)"></i>终点</span>
+          <span><i style="background:var(--way)"></i>途径点</span>
+          <span><i style="background:var(--path)"></i>最短路径</span>
+          <span><i style="background:var(--active)"></i>Dijkstra 当前点</span>
+        </div>
+      </header>
+      <div class="canvas-wrap">
+        <canvas id="roadCanvas"></canvas>
+        <div class="floating">
+          <div class="badge"><b id="badgeDistance">--</b>总距离</div>
+          <div class="badge"><b id="badgeSegments">--</b>分段数</div>
+          <div class="badge"><b id="badgeVisited">--</b>访问节点</div>
+          <div class="badge"><b id="badgeRelax">--</b>松弛次数</div>
+        </div>
+      </div>
+      <footer class="map-bottom">
+        <div class="path-line" id="pathLine">
+          <span class="hint">这里会显示完整路径节点序列。</span>
+        </div>
+      </footer>
+    </section>
+
+    <aside class="right">
+      <section class="panel">
+        <div class="result">
+          <h2>计算结果</h2>
+          <div class="total"><span>当前路线总距离</span><b id="totalDistance">--</b></div>
+          <div class="segments" id="segments">
+            <div class="hint">生成路网并点击“计算最短路径”。</div>
+          </div>
+        </div>
+        <div class="tabs">
+          <button class="tab active" data-tab="logPage">步骤</button>
+          <button class="tab" data-tab="edgesPage">连边</button>
+          <button class="tab" data-tab="matrixPage">矩阵</button>
+        </div>
+        <div class="tab-page active" id="logPage">
+          <div class="log" id="log">
+            <div class="hint">Dijkstra 的关键步骤会显示在这里。</div>
+          </div>
+        </div>
+        <div class="tab-page" id="edgesPage">
+          <table>
+            <thead><tr><th>边</th><th>权值</th><th>坐标距离</th></tr></thead>
+            <tbody id="edgeTable"></tbody>
+          </table>
+        </div>
+        <div class="tab-page" id="matrixPage">
+          <div class="hint" id="matrixHint"></div>
+          <table>
+            <thead id="matrixHead"></thead>
+            <tbody id="matrixBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script>
+    const MAX_N = 200;
+    const INF = 1_000_000_000;
+
+    const state = {
+      graph: null,
+      result: null,
+      animationIndex: -1,
+      timer: null
+    };
+
+    const el = id => document.getElementById(id);
+    const canvas = el("roadCanvas");
+    const ctx = canvas.getContext("2d");
+
+    function seededRandom(seed) {
+      let s = seed >>> 0;
+      return () => {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    }
+
+    function randint(rng, min, max) {
+      return Math.floor(rng() * (max - min + 1)) + min;
+    }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function readIntValue(id, fallback) {
+      const value = Number.parseInt(el(id).value, 10);
+      return Number.isFinite(value) ? value : fallback;
+    }
+
+    function coordinateWeight(graph, u, v, rng) {
+      const a = graph.vertices[u];
+      const b = graph.vertices[v];
+      const approximate = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+      const noise = randint(rng, 1, 15);
+      return clamp(Math.floor(approximate / 3) + noise, graph.minWeight, graph.maxWeight);
+    }
+
+    function createGraph() {
+      const n = clamp(readIntValue("nodeCount", 72), 50, MAX_N);
+      let minWeight = Math.max(1, readIntValue("minWeight", 1));
+      let maxWeight = Math.max(minWeight, readIntValue("maxWeight", 99));
+      const maxExtra = n * (n - 1) / 2 - (n - 1);
+      const extraEdges = clamp(readIntValue("extraEdges", n * 2), 0, maxExtra);
+      const seed = Math.max(1, readIntValue("seed", Date.now() % 100000000));
+      const rng = seededRandom(seed);
+
+      el("nodeCount").value = n;
+      el("minWeight").value = minWeight;
+      el("maxWeight").value = maxWeight;
+      el("extraEdges").value = extraEdges;
+      el("seed").value = seed;
+
+      const graph = {
+        n,
+        edgeCount: 0,
+        minWeight,
+        maxWeight,
+        vertices: Array.from({ length: n + 1 }, () => null),
+        weight: Array.from({ length: n + 1 }, () => Array(n + 1).fill(INF)),
+        edges: []
+      };
+
+      for (let i = 1; i <= n; i++) {
+        graph.weight[i][i] = 0;
+        graph.vertices[i] = {
+          id: i,
+          x: randint(rng, 5, 95),
+          y: randint(rng, 5, 95)
+        };
+      }
+
+      function addEdge(u, v, w) {
+        if (u === v || graph.weight[u][v] !== INF) return false;
+        graph.weight[u][v] = w;
+        graph.weight[v][u] = w;
+        graph.edges.push({ u, v, w });
+        graph.edgeCount++;
+        return true;
+      }
+
+      for (let i = 2; i <= n; i++) {
+        const u = i;
+        const v = randint(rng, 1, i - 1);
+        addEdge(u, v, coordinateWeight(graph, u, v, rng));
+      }
+
+      const targetEdges = n - 1 + extraEdges;
+      let attempts = 0;
+      const maxAttempts = n * (n - 1) * 12;
+      while (graph.edgeCount < targetEdges && attempts < maxAttempts) {
+        const u = randint(rng, 1, n);
+        const v = randint(rng, 1, n);
+        if (u !== v && graph.weight[u][v] === INF) {
+          addEdge(u, v, coordinateWeight(graph, u, v, rng));
+        }
+        attempts++;
+      }
+
+      state.graph = graph;
+      state.result = null;
+      state.animationIndex = -1;
+      clearInterval(state.timer);
+      updateGraphStats();
+      renderTables();
+      setDefaultQuery();
+      solve();
+    }
+
+    function setDefaultQuery() {
+      const n = state.graph.n;
+      el("startNode").max = n;
+      el("endNode").max = n;
+      el("startNode").value = 1;
+      el("endNode").value = n;
+      el("waypoints").value = `${Math.floor(n / 3)} ${Math.floor(n * 2 / 3)}`;
+    }
+
+    function randomQuery() {
+      if (!state.graph) return;
+      const n = state.graph.n;
+      const seed = readIntValue("seed", 1) + Math.floor(Date.now() % 9973);
+      const rng = seededRandom(seed);
+      const start = randint(rng, 1, n);
+      let end = randint(rng, 1, n);
+      while (end === start) end = randint(rng, 1, n);
+      const count = randint(rng, 0, 3);
+      const points = [];
+      while (points.length < count) {
+        const p = randint(rng, 1, n);
+        if (p !== start && p !== end && !points.includes(p)) points.push(p);
+      }
+      el("startNode").value = start;
+      el("endNode").value = end;
+      el("waypoints").value = points.join(" ");
+      solve();
+    }
+
+    function parseWaypoints() {
+      if (!state.graph) return [];
+      const n = state.graph.n;
+      return el("waypoints").value
+        .split(/[\s,，;；]+/)
+        .map(x => Number.parseInt(x, 10))
+        .filter(x => Number.isFinite(x) && x >= 1 && x <= n);
+    }
+
+    function dijkstra(graph, start, end, captureSteps = false) {
+      const dist = Array(graph.n + 1).fill(INF);
+      const prev = Array(graph.n + 1).fill(-1);
+      const visited = Array(graph.n + 1).fill(false);
+      const steps = [];
+      let relaxCount = 0;
+      let visitedCount = 0;
+      dist[start] = 0;
+
+      for (let round = 1; round <= graph.n; round++) {
+        let u = -1;
+        let best = INF;
+        for (let i = 1; i <= graph.n; i++) {
+          if (!visited[i] && dist[i] < best) {
+            best = dist[i];
+            u = i;
+          }
+        }
+
+        if (u === -1) break;
+        visited[u] = true;
+        visitedCount++;
+        if (captureSteps) {
+          steps.push({
+            type: "select",
+            u,
+            dist: dist[u],
+            visited: visited.slice(),
+            distSnapshot: dist.slice(),
+            text: `第 ${round} 轮：选择当前距离最小的未访问节点 V${u}，距离为 ${dist[u]}。`
+          });
+        }
+
+        if (u === end) break;
+
+        for (let v = 1; v <= graph.n; v++) {
+          const w = graph.weight[u][v];
+          if (!visited[v] && w !== INF && dist[u] + w < dist[v]) {
+            const old = dist[v];
+            dist[v] = dist[u] + w;
+            prev[v] = u;
+            relaxCount++;
+            if (captureSteps) {
+              steps.push({
+                type: "relax",
+                u,
+                v,
+                w,
+                old,
+                next: dist[v],
+                visited: visited.slice(),
+                distSnapshot: dist.slice(),
+                text: `松弛边 V${u} → V${v}，权值 ${w}，V${v} 距离由 ${old === INF ? "∞" : old} 更新为 ${dist[v]}。`
+              });
+            }
+          }
+        }
+      }
+
+      if (dist[end] === INF) {
+        return { distance: INF, nodes: [], steps, visitedCount, relaxCount };
+      }
+
+      const stack = [];
+      for (let u = end; u !== -1; u = prev[u]) stack.push(u);
+      stack.reverse();
+      return { distance: dist[end], nodes: stack, steps, visitedCount, relaxCount };
+    }
+
+    function solve() {
+      if (!state.graph) return;
+      const graph = state.graph;
+      const start = clamp(readIntValue("startNode", 1), 1, graph.n);
+      const end = clamp(readIntValue("endNode", graph.n), 1, graph.n);
+      const waypoints = parseWaypoints();
+      const sequence = [start, ...waypoints, end];
+      el("startNode").value = start;
+      el("endNode").value = end;
+
+      const segments = [];
+      const fullPath = [];
+      let totalDistance = 0;
+      let allSteps = [];
+      let visitedCount = 0;
+      let relaxCount = 0;
+
+      for (let i = 0; i < sequence.length - 1; i++) {
+        const a = sequence[i];
+        const b = sequence[i + 1];
+        const segment = a === b
+          ? { distance: 0, nodes: [a], steps: [], visitedCount: 0, relaxCount: 0 }
+          : dijkstra(graph, a, b, i === 0);
+
+        if (segment.distance === INF) {
+          state.result = { sequence, waypoints, segments, fullPath: [], totalDistance: INF, allSteps, visitedCount, relaxCount };
+          updateResult();
+          draw();
+          return;
+        }
+
+        segments.push({ from: a, to: b, ...segment });
+        totalDistance += segment.distance;
+        visitedCount += segment.visitedCount;
+        relaxCount += segment.relaxCount;
+        allSteps = allSteps.concat(segment.steps);
+        for (const node of segment.nodes) {
+          if (fullPath.length && fullPath[fullPath.length - 1] === node) continue;
+          fullPath.push(node);
+        }
+      }
+
+      state.result = { sequence, waypoints, segments, fullPath, totalDistance, allSteps, visitedCount, relaxCount };
+      state.animationIndex = -1;
+      updateResult();
+      draw();
+    }
+
+    function updateGraphStats() {
+      const graph = state.graph;
+      if (!graph) return;
+      const maxEdges = graph.n * (graph.n - 1) / 2;
+      el("statN").textContent = graph.n;
+      el("statE").textContent = graph.edgeCount;
+      el("statDensity").textContent = `${(graph.edgeCount / maxEdges * 100).toFixed(1)}%`;
+      el("subtitle").textContent = `当前路网含 ${graph.n} 个节点、${graph.edgeCount} 条无向边，边权范围 [${graph.minWeight}, ${graph.maxWeight}]。`;
+    }
+
+    function updateResult() {
+      const result = state.result;
+      if (!result) return;
+      el("totalDistance").textContent = result.totalDistance === INF ? "不可达" : result.totalDistance;
+      el("badgeDistance").textContent = result.totalDistance === INF ? "--" : result.totalDistance;
+      el("badgeSegments").textContent = result.segments.length;
+      el("badgeVisited").textContent = result.visitedCount;
+      el("badgeRelax").textContent = result.relaxCount;
+
+      el("segments").innerHTML = result.segments.length
+        ? result.segments.map((s, i) => `
+          <div class="segment">
+            <b>第 ${i + 1} 段：V${s.from} → V${s.to}</b><br>
+            距离 ${s.distance}；路径 ${s.nodes.map(n => `V${n}`).join(" → ")}
+          </div>`).join("")
+        : `<div class="hint">暂无可显示分段。</div>`;
+
+      el("pathLine").innerHTML = result.fullPath.length
+        ? result.fullPath.map((node, i) => `
+          ${i ? '<span class="arrow">→</span>' : ''}
+          <span class="path-node">V${node}</span>
+        `).join("")
+        : `<span class="hint">不存在完整路径。</span>`;
+
+      renderLog();
+    }
+
+    function renderLog() {
+      const result = state.result;
+      if (!result || !result.allSteps.length) {
+        el("log").innerHTML = `<div class="hint">第一段路径的 Dijkstra 步骤会显示在这里；有途径点时，后续段落在“计算结果”中汇总。</div>`;
+        return;
+      }
+      const show = result.allSteps.slice(0, 180);
+      el("log").innerHTML = show.map((step, index) => `
+        <div class="log-item ${index === state.animationIndex ? "active" : ""}">
+          ${index + 1}. ${step.text}
+        </div>
+      `).join("");
+    }
+
+    function renderTables() {
+      const graph = state.graph;
+      if (!graph) return;
+      el("edgeTable").innerHTML = graph.edges
+        .slice()
+        .sort((a, b) => a.u - b.u || a.v - b.v)
+        .map(edge => {
+          const a = graph.vertices[edge.u];
+          const b = graph.vertices[edge.v];
+          const manhattan = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+          return `<tr><td>V${edge.u} - V${edge.v}</td><td>${edge.w}</td><td>${manhattan}</td></tr>`;
+        }).join("");
+
+      const matrixN = Math.min(graph.n, 25);
+      el("matrixHint").textContent = graph.n > matrixN
+        ? `节点较多，仅展示前 ${matrixN} 个节点的邻接矩阵局部，∞ 表示无直接道路。`
+        : "∞ 表示无直接道路。";
+      el("matrixHead").innerHTML = `<tr><th></th>${Array.from({ length: matrixN }, (_, i) => `<th>V${i + 1}</th>`).join("")}</tr>`;
+      el("matrixBody").innerHTML = Array.from({ length: matrixN }, (_, i) => {
+        const row = i + 1;
+        const cells = Array.from({ length: matrixN }, (_, j) => {
+          const col = j + 1;
+          const w = graph.weight[row][col];
+          return `<td>${w === INF ? "∞" : w}</td>`;
+        }).join("");
+        return `<tr><th>V${row}</th>${cells}</tr>`;
+      }).join("");
+    }
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+
+    function pos(vertex) {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      const margin = Math.max(34, Math.min(w, h) * .055);
+      return {
+        x: margin + vertex.x / 100 * (w - margin * 2),
+        y: margin + vertex.y / 100 * (h - margin * 2)
+      };
+    }
+
+    function edgeKey(a, b) {
+      return a < b ? `${a}-${b}` : `${b}-${a}`;
+    }
+
+    function draw() {
+      const graph = state.graph;
+      if (!graph || !canvas.clientWidth) return;
+      ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+
+      const result = state.result;
+      const pathEdges = new Set();
+      const pathNodes = new Set();
+      const waypointSet = new Set(result ? result.waypoints : []);
+      let currentStep = null;
+      let visited = [];
+      if (result && state.animationIndex >= 0 && result.allSteps[state.animationIndex]) {
+        currentStep = result.allSteps[state.animationIndex];
+        visited = currentStep.visited || [];
+      }
+
+      if (result && result.fullPath.length) {
+        for (let i = 0; i < result.fullPath.length; i++) {
+          pathNodes.add(result.fullPath[i]);
+          if (i) pathEdges.add(edgeKey(result.fullPath[i - 1], result.fullPath[i]));
+        }
+      }
+
+      for (const edge of graph.edges) {
+        const a = pos(graph.vertices[edge.u]);
+        const b = pos(graph.vertices[edge.v]);
+        const isPath = pathEdges.has(edgeKey(edge.u, edge.v));
+        const isRelax = currentStep && currentStep.type === "relax" && edgeKey(currentStep.u, currentStep.v) === edgeKey(edge.u, edge.v);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.strokeStyle = isRelax ? "#14a8c4" : isPath ? "#f2b84b" : "rgba(107, 124, 141, .42)";
+        ctx.lineWidth = isPath ? 4.5 : isRelax ? 4 : 1.25;
+        ctx.lineCap = "round";
+        ctx.stroke();
+
+        if (el("showWeights").checked && (isPath || graph.n <= 85)) {
+          const mx = (a.x + b.x) / 2;
+          const my = (a.y + b.y) / 2;
+          ctx.fillStyle = isPath ? "rgba(255, 247, 225, .92)" : "rgba(255, 255, 255, .78)";
+          ctx.strokeStyle = isPath ? "rgba(201, 129, 22, .45)" : "rgba(138, 152, 168, .30)";
+          ctx.lineWidth = 1;
+          roundRect(mx - 12, my - 9, 24, 18, 5);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = isPath ? "#7a4a05" : "#50606d";
+          ctx.font = "11px Microsoft YaHei, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(edge.w, mx, my + .5);
+        }
+      }
+
+      for (let i = 1; i <= graph.n; i++) {
+        const p = pos(graph.vertices[i]);
+        const isStart = result && i === result.sequence[0];
+        const isEnd = result && i === result.sequence[result.sequence.length - 1];
+        const isWay = waypointSet.has(i);
+        const isPathNode = pathNodes.has(i);
+        const isCurrent = currentStep && currentStep.u === i;
+        const wasVisited = visited[i];
+        let color = "#ffffff";
+        let stroke = "#526272";
+        let radius = 6;
+
+        if (wasVisited) {
+          color = "#dce5eb";
+          stroke = "#7c8da0";
+        }
+        if (isPathNode) {
+          color = "#fff1c4";
+          stroke = "#c98116";
+          radius = 7;
+        }
+        if (isWay) {
+          color = "#4f6fc9";
+          stroke = "#263c86";
+          radius = 8;
+        }
+        if (isStart) {
+          color = "#1b8f6a";
+          stroke = "#0e5d47";
+          radius = 9;
+        }
+        if (isEnd) {
+          color = "#d64d3f";
+          stroke = "#923126";
+          radius = 9;
+        }
+        if (isCurrent) {
+          color = "#14a8c4";
+          stroke = "#0a6b7e";
+          radius = 10;
+        }
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, radius + 4, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 255, 255, .58)";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        if (graph.n <= 95 || isStart || isEnd || isWay || isCurrent) {
+          ctx.fillStyle = isStart || isEnd || isWay || isCurrent ? "#ffffff" : "#24313b";
+          ctx.font = "700 10px Microsoft YaHei, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(i, p.x, p.y + .3);
+        }
+      }
+    }
+
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function animateSteps() {
+      const result = state.result;
+      if (!result || !result.allSteps.length) return;
+      clearInterval(state.timer);
+      state.animationIndex = -1;
+      state.timer = setInterval(() => {
+        state.animationIndex++;
+        if (state.animationIndex >= result.allSteps.length || state.animationIndex > 179) {
+          clearInterval(state.timer);
+          state.timer = null;
+          state.animationIndex = -1;
+        }
+        renderLog();
+        draw();
+      }, 360);
+    }
+
+    function bindEvents() {
+      el("generateBtn").addEventListener("click", createGraph);
+      el("solveBtn").addEventListener("click", solve);
+      el("animateBtn").addEventListener("click", animateSteps);
+      el("randomQueryBtn").addEventListener("click", randomQuery);
+      el("clearWayBtn").addEventListener("click", () => {
+        el("waypoints").value = "";
+        solve();
+      });
+      el("showWeights").addEventListener("change", draw);
+
+      document.querySelectorAll(".tab").forEach(tab => {
+        tab.addEventListener("click", () => {
+          document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+          document.querySelectorAll(".tab-page").forEach(x => x.classList.remove("active"));
+          tab.classList.add("active");
+          el(tab.dataset.tab).classList.add("active");
+        });
+      });
+
+      document.addEventListener("keydown", event => {
+        if (event.key.toLowerCase() === "a") animateSteps();
+      });
+
+      canvas.addEventListener("dblclick", animateSteps);
+      window.addEventListener("resize", resizeCanvas);
+    }
+
+    bindEvents();
+    createGraph();
+    resizeCanvas();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1185 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>中序线索化二叉树可视化</title>
+  <style>
+    :root {
+      --bg: #f5eee5;
+      --paper: rgba(255, 251, 246, .96);
+      --paper-strong: #fffdf9;
+      --line: #dccbb7;
+      --ink: #241d17;
+      --muted: #6d6358;
+      --blue: #2563eb;
+      --blue-soft: #dbeafe;
+      --green: #16a34a;
+      --green-soft: #dcfce7;
+      --pink: #ec4899;
+      --pink-soft: #fce7f3;
+      --amber: #d97706;
+      --amber-soft: #fff1d6;
+      --violet: #7c3aed;
+      --violet-soft: #ede9fe;
+      --slate: #8f8476;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+      background:
+        radial-gradient(circle at top left, #fff8ef 0, transparent 28%),
+        radial-gradient(circle at bottom right, #e5efff 0, transparent 24%),
+        var(--bg);
+    }
+
+    main {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: 34px;
+      font-weight: 900;
+    }
+
+    .lead {
+      color: var(--muted);
+      font-size: 17px;
+      line-height: 1.8;
+      margin-bottom: 18px;
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: repeat(5, auto) 220px 1fr;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    button,
+    select {
+      height: 44px;
+      border-radius: 10px;
+      font-size: 16px;
+    }
+
+    button {
+      border: 0;
+      padding: 0 16px;
+      background: var(--ink);
+      color: #fff;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    button.secondary {
+      background: #74685d;
+    }
+
+    select {
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 0 12px;
+      color: var(--ink);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--blue);
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .card,
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--paper);
+      backdrop-filter: blur(4px);
+    }
+
+    .card {
+      padding: 14px 16px;
+      min-height: 104px;
+    }
+
+    .card b {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+
+    .card span {
+      display: block;
+      font-size: 24px;
+      font-weight: 900;
+      line-height: 1.25;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      padding: 18px;
+    }
+
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 22px;
+    }
+
+    .explain {
+      border-left: 5px solid var(--blue);
+      background: var(--paper-strong);
+      border-radius: 10px;
+      padding: 16px 18px;
+      font-size: 18px;
+      line-height: 1.85;
+      margin-bottom: 16px;
+      min-height: 184px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 15px;
+      margin-bottom: 14px;
+    }
+
+    .legend .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .legend .sample {
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      border: 1px solid var(--line);
+    }
+
+    .tree-wrap {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: linear-gradient(180deg, #fff 0%, #fff9f3 100%);
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .edge {
+      stroke: #b8a897;
+      stroke-width: 4;
+      fill: none;
+      stroke-linecap: round;
+    }
+
+    .edge.focus {
+      stroke: var(--blue);
+      stroke-width: 5;
+    }
+
+    .thread {
+      stroke: #9d9488;
+      stroke-width: 4;
+      fill: none;
+      stroke-dasharray: 10 10;
+      opacity: .92;
+    }
+
+    .thread.left {
+      stroke: var(--green);
+    }
+
+    .thread.right {
+      stroke: var(--pink);
+    }
+
+    .thread.head {
+      stroke: #a16207;
+    }
+
+    .thread.new {
+      stroke-width: 6;
+      filter: drop-shadow(0 0 6px rgba(37, 99, 235, .25));
+    }
+
+    .node-circle {
+      fill: #fff;
+      stroke: var(--slate);
+      stroke-width: 3;
+      transition: .2s ease;
+    }
+
+    .node-label {
+      text-anchor: middle;
+      dominant-baseline: middle;
+      font-size: 24px;
+      font-weight: 900;
+      fill: var(--ink);
+      user-select: none;
+    }
+
+    .node.current .node-circle {
+      fill: var(--amber-soft);
+      stroke: var(--amber);
+      stroke-width: 5;
+    }
+
+    .node.pre .node-circle {
+      fill: var(--violet-soft);
+      stroke: var(--violet);
+      stroke-width: 5;
+    }
+
+    .node.visited .node-circle {
+      fill: var(--green-soft);
+      stroke: var(--green);
+    }
+
+    .pointer-label {
+      font-size: 18px;
+      font-weight: 900;
+    }
+
+    .hint-box {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .note {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--paper-strong);
+      padding: 14px 16px;
+      line-height: 1.8;
+    }
+
+    .note b {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 10px;
+      padding-top: 8px;
+      min-height: 288px;
+    }
+
+    .stack-slot {
+      border: 2px dashed var(--line);
+      border-radius: 10px;
+      min-height: 48px;
+      background: rgba(255, 255, 255, .6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #b2a596;
+      font-weight: 700;
+    }
+
+    .stack-item {
+      border-radius: 10px;
+      padding: 12px 14px;
+      background: var(--violet-soft);
+      border: 1px solid #c4b5fd;
+      color: #4c1d95;
+      font-weight: 900;
+      text-align: center;
+    }
+
+    .stack-item.top {
+      background: #ddd6fe;
+      border-color: #8b5cf6;
+      box-shadow: 0 8px 18px rgba(124, 58, 237, .18);
+    }
+
+    .output {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      min-height: 52px;
+    }
+
+    .chip {
+      min-width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: var(--green-soft);
+      border: 1px solid #86efac;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      font-weight: 900;
+      color: #166534;
+    }
+
+    .code {
+      margin-top: 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #171311;
+      color: #f8f3ec;
+      overflow: hidden;
+    }
+
+    .code-header {
+      padding: 12px 14px;
+      background: #221c18;
+      color: #d6ccc0;
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .code-line {
+      display: grid;
+      grid-template-columns: 44px 1fr;
+      gap: 12px;
+      padding: 8px 14px;
+      font-size: 15px;
+      line-height: 1.7;
+      border-left: 4px solid transparent;
+      transition: .16s ease;
+      white-space: pre-wrap;
+    }
+
+    .code-line .no {
+      color: #8f8476;
+      text-align: right;
+      user-select: none;
+    }
+
+    .code-line.active {
+      background: rgba(37, 99, 235, .16);
+      border-left-color: var(--blue);
+    }
+
+    .struct-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .struct-card {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      background: var(--paper-strong);
+    }
+
+    .struct-card h3 {
+      margin: 0 0 10px;
+      font-size: 18px;
+    }
+
+    .struct-row {
+      display: grid;
+      grid-template-columns: 1.15fr .7fr .9fr .7fr 1.15fr;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+      font-weight: 800;
+    }
+
+    .struct-row div {
+      padding: 10px 8px;
+      text-align: center;
+      background: #fff;
+      border-right: 1px solid var(--line);
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .struct-row div:last-child {
+      border-right: 0;
+    }
+
+    .struct-row .tag-one {
+      background: #fff3cd;
+      color: #b45309;
+    }
+
+    .struct-row .thread-left {
+      background: #ecfccb;
+      color: #166534;
+    }
+
+    .struct-row .thread-right {
+      background: #fce7f3;
+      color: #9d174d;
+    }
+
+    .struct-desc {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .footer-note {
+      margin-top: 16px;
+      color: var(--muted);
+      line-height: 1.8;
+      font-size: 15px;
+    }
+
+    @media (max-width: 1180px) {
+      .summary,
+      .struct-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .toolbar {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    @media (max-width: 760px) {
+      main {
+        padding: 16px;
+      }
+
+      h1 {
+        font-size: 28px;
+      }
+
+      .summary,
+      .hint-box,
+      .struct-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .toolbar {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>中序线索化二叉树完整过程可视化</h1>
+    <div class="lead">
+      这页把 <strong>DS6.ppt 第 35 到 51 页</strong> 那段过程重新组织成可以逐步播放的动画。
+      你会同时看到：<strong>当前指针 p 在哪</strong>、<strong>前驱指针 pre 记住了谁</strong>、<strong>栈里压了哪些结点</strong>、
+      以及 <strong>哪条线索刚刚建立</strong>。本例树的真实结构是：<strong>A 的左孩子是 B，右孩子是 D；B 的右孩子是 C；D 的左孩子是 E</strong>。
+    </div>
+
+    <div class="toolbar">
+      <button id="prevBtn">上一步</button>
+      <button id="playBtn">自动播放</button>
+      <button class="secondary" id="pauseBtn">暂停</button>
+      <button class="secondary" id="nextBtn">下一步</button>
+      <button class="secondary" id="resetBtn">重置</button>
+      <select id="speedSel">
+        <option value="2500">慢速讲解</option>
+        <option value="1700" selected>正常速度</option>
+        <option value="900">快速回放</option>
+      </select>
+      <input id="slider" type="range" min="0" max="15" value="0">
+    </div>
+
+    <div class="summary">
+      <div class="card"><b>当前步骤</b><span id="stepTitle"></span></div>
+      <div class="card"><b>PPT 对照页</b><span id="stepSlide"></span></div>
+      <div class="card"><b>当前指针 p</b><span id="stepP"></span></div>
+      <div class="card"><b>前驱 pre</b><span id="stepPre"></span></div>
+      <div class="card"><b>栈顶状态</b><span id="stepStackTop"></span></div>
+      <div class="card"><b>当前输出序列</b><span id="stepOutput"></span></div>
+    </div>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>图形过程</h2>
+        <div class="explain" id="explainBox"></div>
+
+        <div class="legend">
+          <span class="tag"><span class="sample" style="background: var(--amber-soft); border-color: #f59e0b;"></span>当前 p 指向的结点</span>
+          <span class="tag"><span class="sample" style="background: var(--violet-soft); border-color: #8b5cf6;"></span>pre 当前记住的结点</span>
+          <span class="tag"><span class="sample" style="background: var(--green-soft); border-color: #22c55e;"></span>已经访问过的结点</span>
+          <span class="tag"><span class="sample" style="background: var(--blue-soft); border-color: #2563eb;"></span>实线：真实孩子指针</span>
+          <span class="tag"><span class="sample" style="background: #ecfccb; border-color: #16a34a;"></span>绿虚线：前驱线索</span>
+          <span class="tag"><span class="sample" style="background: #fce7f3; border-color: #ec4899;"></span>粉虚线：后继线索</span>
+        </div>
+
+        <div class="tree-wrap">
+          <svg viewBox="0 0 980 600" aria-label="中序线索化二叉树动画">
+            <defs>
+              <marker id="arrowBlue" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+                <path d="M0,0 L12,6 L0,12 Z" fill="#2563eb"></path>
+              </marker>
+              <marker id="arrowGreen" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+                <path d="M0,0 L12,6 L0,12 Z" fill="#16a34a"></path>
+              </marker>
+              <marker id="arrowPink" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+                <path d="M0,0 L12,6 L0,12 Z" fill="#ec4899"></path>
+              </marker>
+              <marker id="arrowHead" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+                <path d="M0,0 L12,6 L0,12 Z" fill="#a16207"></path>
+              </marker>
+            </defs>
+
+            <path id="edge-A-B" class="edge" marker-end="url(#arrowBlue)" d="M430 130 L290 210"></path>
+            <path id="edge-A-D" class="edge" marker-end="url(#arrowBlue)" d="M490 130 L630 210"></path>
+            <path id="edge-B-C" class="edge" marker-end="url(#arrowBlue)" d="M300 255 L360 330"></path>
+            <path id="edge-D-E" class="edge" marker-end="url(#arrowBlue)" d="M620 255 L560 330"></path>
+
+            <path id="thread-B-L" class="thread left" marker-end="url(#arrowGreen)" d="M255 222 C190 200, 150 155, 148 86"></path>
+            <path id="thread-C-L" class="thread left" marker-end="url(#arrowGreen)" d="M342 355 C276 340, 240 298, 258 246"></path>
+            <path id="thread-C-R" class="thread right" marker-end="url(#arrowPink)" d="M395 350 C470 330, 482 245, 471 131"></path>
+            <path id="thread-E-L" class="thread left" marker-end="url(#arrowGreen)" d="M543 355 C480 340, 468 246, 468 131"></path>
+            <path id="thread-E-R" class="thread right" marker-end="url(#arrowPink)" d="M578 350 C640 340, 673 295, 678 246"></path>
+            <path id="thread-D-R" class="thread right" marker-end="url(#arrowPink)" d="M690 222 C790 212, 833 168, 834 84"></path>
+            <path id="thread-T-R" class="thread head" marker-end="url(#arrowHead)" d="M852 82 C852 150, 835 210, 702 222"></path>
+            <path id="thread-T-L" class="thread head" marker-end="url(#arrowHead)" d="M785 96 C708 112, 624 116, 492 116"></path>
+
+            <g id="node-t">
+              <rect x="772" y="48" width="124" height="56" rx="12" fill="#fff" stroke="#8f8476" stroke-width="3"></rect>
+              <text x="834" y="82" class="node-label">t</text>
+            </g>
+
+            <g id="group-A" class="node">
+              <circle class="node-circle" cx="460" cy="100" r="34"></circle>
+              <text class="node-label" x="460" y="100">A</text>
+            </g>
+            <g id="group-B" class="node">
+              <circle class="node-circle" cx="270" cy="230" r="34"></circle>
+              <text class="node-label" x="270" y="230">B</text>
+            </g>
+            <g id="group-C" class="node">
+              <circle class="node-circle" cx="380" cy="360" r="34"></circle>
+              <text class="node-label" x="380" y="360">C</text>
+            </g>
+            <g id="group-D" class="node">
+              <circle class="node-circle" cx="650" cy="230" r="34"></circle>
+              <text class="node-label" x="650" y="230">D</text>
+            </g>
+            <g id="group-E" class="node">
+              <circle class="node-circle" cx="540" cy="360" r="34"></circle>
+              <text class="node-label" x="540" y="360">E</text>
+            </g>
+
+            <text id="label-p" class="pointer-label" x="0" y="0" fill="#b45309"></text>
+            <text id="label-pre" class="pointer-label" x="0" y="0" fill="#6d28d9"></text>
+          </svg>
+        </div>
+
+        <div class="hint-box">
+          <div class="note">
+            <b>你现在最该盯住什么</b>
+            <div id="focusBox"></div>
+          </div>
+          <div class="note">
+            <b>这一动作的算法含义</b>
+            <div id="meaningBox"></div>
+          </div>
+        </div>
+
+        <div class="footer-note">
+          记忆口诀：<strong>能左就左；左边到底就弹栈访问；访问时先补当前结点的前驱线索，再补前一个结点的后继线索；最后把最后一个结点和头结点连起来。</strong>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>状态面板</h2>
+
+        <div class="hint-box">
+          <div class="note">
+            <b>栈 S（自底向顶）</b>
+            <div id="stackBox" class="stack"></div>
+          </div>
+          <div class="note">
+            <b>中序输出</b>
+            <div id="outputBox" class="output"></div>
+          </div>
+        </div>
+
+        <div class="code">
+          <div class="code-header">非递归中序线索化核心代码</div>
+          <div id="codeBox"></div>
+        </div>
+
+        <h2 style="margin-top:16px;">结点结构状态</h2>
+        <div class="struct-grid" id="structGrid"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const codeLines = [
+      "pre = t; p = bt; InitStack(S);",
+      "while (p || !StackEmpty(S)) {",
+      "    if (p) {",
+      "        Push(S, p);",
+      "        p = p->lchild;",
+      "    } else {",
+      "        Pop(S, p);              // 访问 p",
+      "        if (!p->lchild) { p->LTag = Thread; p->lchild = pre; }",
+      "        if (!pre->rchild) { pre->RTag = Thread; pre->rchild = p; }",
+      "        pre = p; visit(p);",
+      "        p = p->rchild;",
+      "    }",
+      "}",
+      "pre->RTag = Thread; pre->rchild = t; t->rchild = pre;"
+    ];
+
+    const steps = [
+      {
+        slide: 35,
+        title: "初始化",
+        p: "A",
+        pre: "t",
+        stack: [],
+        output: [],
+        visited: [],
+        current: "A",
+        focus: "先把头结点 t 想明白：t 的左边永远指向根 A，右边先指回自己，后面会改成指向中序最后一个结点。",
+        meaning: "这一刻还没有真正开始补线索，只是把 pre 初始化成头结点，方便第一个被访问的结点把前驱接到 t 上。",
+        explain: "我们先准备两个关键角色：<strong>p</strong> 从根结点 A 出发，负责“当前走到哪”；<strong>pre</strong> 先指向头结点 t，负责“记住刚刚访问过谁”。<br>头结点 t 的作用是把整棵线索树的开头和结尾都统一接住，避免首结点和尾结点不好处理。",
+        code: [1],
+        activeEdges: [],
+        freshThreads: []
+      },
+      {
+        slide: 35,
+        title: "A 入栈",
+        p: "B",
+        pre: "t",
+        stack: ["A"],
+        output: [],
+        visited: [],
+        current: "B",
+        focus: "看清楚：A 已经入栈了，说明我们以后还会回来访问 A；然后 p 顺着左孩子往下走，来到 B。",
+        meaning: "只要 p 不为空，就不断入栈并向左走。这是在模拟递归里“先深入左子树”的那部分调用过程。",
+        explain: "因为在中序遍历里要先处理左边，所以当前还不能访问 A。我们先把 A 压入栈中，等左边走完再回来。压栈以后，<strong>p 改成 A 的左孩子 B</strong>。",
+        code: [2, 3, 4, 5],
+        activeEdges: ["A-B"],
+        freshThreads: []
+      },
+      {
+        slide: 36,
+        title: "B 入栈",
+        p: "B",
+        pre: "t",
+        stack: ["A", "B"],
+        output: [],
+        visited: [],
+        current: "B",
+        focus: "现在 B 已经压栈，但它还没有被访问。因为中序遍历必须先确认它左边还有没有东西。",
+        meaning: "栈里从底到顶是 A、B，表示“以后回来的顺序”正好是先回 B，再回 A。",
+        explain: "p 现在指向 B，B 仍然不是立即访问的对象。先把 B 入栈，再判断它的左孩子。这个树里 <strong>B 没有左孩子</strong>，所以下一步 p 会变成 NULL，表示左边已经走到底。",
+        code: [2, 3, 4, 5],
+        activeEdges: [],
+        freshThreads: []
+      },
+      {
+        slide: 37,
+        title: "左边到底",
+        p: "NULL",
+        pre: "t",
+        stack: ["A", "B"],
+        output: [],
+        visited: [],
+        current: null,
+        focus: "只要你看到 p = NULL，就立刻反应：不能再往左了，下一步就该弹栈访问。",
+        meaning: "这就是中序遍历里“左子树处理完了”的信号。递归里是返回，这里是转到 else 分支。",
+        explain: "B 的左指针为空，所以 p 走到 NULL。注意，<strong>不是说遍历结束了</strong>，而是说明：以 B 为根继续往左已经没有结点了，接下来要从栈顶弹出 B 来访问。",
+        code: [2, 6, 7],
+        activeEdges: [],
+        freshThreads: []
+      },
+      {
+        slide: 38,
+        title: "访问 B",
+        p: "C",
+        pre: "B",
+        stack: ["A"],
+        output: ["B"],
+        visited: ["B"],
+        current: "C",
+        focus: "这一步最关键：B 没有左孩子，所以把 B 的左指针改造成前驱线索，让它指向头结点 t。",
+        meaning: "访问结点 p 时，先看 p 的左边空不空；空的话就让它指向 pre。由于 B 是中序第一个访问的结点，所以它的前驱就是头结点 t。",
+        explain: "弹出栈顶得到 B，正式访问它。因为 <strong>B 的左孩子为空</strong>，于是执行：<strong>B.LTag = 1，B.lchild = pre = t</strong>。<br>访问完后，pre 更新成 B，输出序列变成 <strong>B</strong>；再按中序规则转向 B 的右孩子 C。",
+        code: [6, 7, 8, 10, 11],
+        activeEdges: ["B-C"],
+        freshThreads: ["B-L"]
+      },
+      {
+        slide: 39,
+        title: "C 入栈",
+        p: "C",
+        pre: "B",
+        stack: ["A", "C"],
+        output: ["B"],
+        visited: ["B"],
+        current: "C",
+        focus: "p 来到 C 后，还是老规则：先入栈，不急着访问。",
+        meaning: "虽然 C 是 B 的右孩子，但只要 p 非空，算法就仍然先压栈、再试图向左走。",
+        explain: "B 的右孩子是 C，所以 p 现在指向 C。和前面一样，C 也先入栈。这样栈里是 A、C，说明如果 C 左边也为空，就会先访问 C，再回去访问 A。",
+        code: [2, 3, 4, 5],
+        activeEdges: [],
+        freshThreads: []
+      },
+      {
+        slide: 40,
+        title: "C 左边为空",
+        p: "NULL",
+        pre: "B",
+        stack: ["A", "C"],
+        output: ["B"],
+        visited: ["B"],
+        current: null,
+        focus: "C 也没有左孩子，所以又一次出现 p = NULL。你现在应该能感觉到这个节奏已经在重复了。",
+        meaning: "只要 p 为空，说明这一轮的“往左深入”结束，马上开始“弹栈访问并补线索”。",
+        explain: "C 的左指针为空，因此 p 再次变成 NULL。下一步会把 C 从栈顶弹出来，并且判断是否需要给 C 补前驱线索。",
+        code: [2, 6, 7],
+        activeEdges: [],
+        freshThreads: []
+      },
+      {
+        slide: 41,
+        title: "访问 C",
+        p: "NULL",
+        pre: "C",
+        stack: ["A"],
+        output: ["B", "C"],
+        visited: ["B", "C"],
+        current: null,
+        focus: "C 没有左孩子，所以它的前驱线索要接到 pre，也就是 B。注意此时 B 的右指针是真右孩子 C，不是后继线索。",
+        meaning: "前驱线索是从“当前结点”往前找；后继线索是从“上一个结点 pre”往后找。C 这一步只补了前驱，没有补 B 的后继。",
+        explain: "弹出 C 后访问它。因为 <strong>C 左边为空</strong>，所以执行：<strong>C.LTag = 1，C.lchild = B</strong>。<br>但 B 的右指针原本就指向真实右孩子 C，所以 <strong>不能把 B 的右指针改成线索</strong>。访问后 pre 改成 C，输出变成 <strong>B C</strong>。C 没有右孩子，于是 p 继续为 NULL。",
+        code: [6, 7, 8, 10, 11],
+        activeEdges: [],
+        freshThreads: ["C-L"]
+      },
+      {
+        slide: 43,
+        title: "访问 A",
+        p: "D",
+        pre: "A",
+        stack: [],
+        output: ["B", "C", "A"],
+        visited: ["B", "C", "A"],
+        current: "D",
+        focus: "这一轮除了访问 A，更重要的是补上 C 的后继线索，因为 C 的右边原来是空的。",
+        meaning: "当 pre 的右孩子为空时，说明 pre 在中序序列里还没有“向后连出去”，这时就让 pre 指向当前访问到的结点。",
+        explain: "栈顶弹出 A 并访问。A 本身左孩子不空，所以不补 A 的前驱线索。<br>但这时的 pre 是 C，而 <strong>C 的右指针原本为空</strong>，因此要执行：<strong>C.RTag = 1，C.rchild = A</strong>，这就把 C 的中序后继接成了 A。<br>访问后 pre 改成 A，输出序列是 <strong>B C A</strong>；然后 p 转到 A 的右孩子 D。",
+        code: [6, 8, 9, 10, 11],
+        activeEdges: ["A-D"],
+        freshThreads: ["C-R"]
+      },
+      {
+        slide: 44,
+        title: "转向 D",
+        p: "D",
+        pre: "A",
+        stack: ["D"],
+        output: ["B", "C", "A"],
+        visited: ["B", "C", "A"],
+        current: "D",
+        focus: "A 的右子树现在开始处理。D 先入栈，因为中序仍然要先看 D 的左边。",
+        meaning: "中序的节奏永远不变：根访问完了，轮到右子树，但右子树内部依然先走左链。",
+        explain: "p 来到 D 后，还是走 if 分支：先把 D 压入栈。因为 D 有左孩子 E，所以接下来还要继续往左走到 E。",
+        code: [2, 3, 4, 5],
+        activeEdges: ["D-E"],
+        freshThreads: []
+      },
+      {
+        slide: 45,
+        title: "E 入栈",
+        p: "E",
+        pre: "A",
+        stack: ["D", "E"],
+        output: ["B", "C", "A"],
+        visited: ["B", "C", "A"],
+        current: "E",
+        focus: "此时栈底是 D，栈顶是 E。等 E 处理完，再回到 D。",
+        meaning: "栈天然保存了“回来的次序”。谁离当前更近，谁就在栈顶先被弹出。",
+        explain: "D 的左孩子是 E，因此 p 改成 E。E 也要先入栈，等确认它左边没有更小的结点之后，才会真正访问 E。",
+        code: [2, 3, 4, 5],
+        activeEdges: [],
+        freshThreads: []
+      },
+      {
+        slide: 46,
+        title: "E 左边为空",
+        p: "NULL",
+        pre: "A",
+        stack: ["D", "E"],
+        output: ["B", "C", "A"],
+        visited: ["B", "C", "A"],
+        current: null,
+        focus: "E 的左边也到底了，马上就轮到访问 E。",
+        meaning: "又回到最熟悉的拐点：p 为空，准备弹栈。",
+        explain: "E 没有左孩子，所以 p 再次变成 NULL。下一步会访问 E，并判断 E 的左指针是否要改成指向 pre。",
+        code: [2, 6, 7],
+        activeEdges: [],
+        freshThreads: []
+      },
+      {
+        slide: 47,
+        title: "访问 E",
+        p: "NULL",
+        pre: "E",
+        stack: ["D"],
+        output: ["B", "C", "A", "E"],
+        visited: ["B", "C", "A", "E"],
+        current: null,
+        focus: "E 没有左孩子，所以它的前驱线索要接到 pre，也就是 A。",
+        meaning: "A 是刚刚访问过的结点，而在中序序列里 E 正好紧跟在 A 后面，所以 E 的前驱就是 A。",
+        explain: "弹出 E 并访问。因为 <strong>E 左边为空</strong>，所以执行：<strong>E.LTag = 1，E.lchild = A</strong>。<br>pre 原来是 A，但 A 的右指针本来就是真实右孩子 D，所以这里 <strong>不能修改 A 的右指针</strong>。访问后 pre = E，输出序列扩展为 <strong>B C A E</strong>。E 没有右孩子，因此 p 仍为 NULL。",
+        code: [6, 7, 8, 10, 11],
+        activeEdges: [],
+        freshThreads: ["E-L"]
+      },
+      {
+        slide: 48,
+        title: "准备回到 D",
+        p: "NULL",
+        pre: "E",
+        stack: ["D"],
+        output: ["B", "C", "A", "E"],
+        visited: ["B", "C", "A", "E"],
+        current: null,
+        focus: "现在栈顶只剩 D，说明 E 处理完以后，下一步该回到 D。",
+        meaning: "p 为空且栈不空时，算法并不会结束，而是继续从栈里取回上层结点。",
+        explain: "E 的右边也为空，所以 p 还是 NULL。栈里只剩 D，意味着“D 的左子树已经全部处理完了”，下一步就要访问 D 本身。",
+        code: [2, 6, 7],
+        activeEdges: [],
+        freshThreads: []
+      },
+      {
+        slide: 49,
+        title: "访问 D",
+        p: "NULL",
+        pre: "D",
+        stack: [],
+        output: ["B", "C", "A", "E", "D"],
+        visited: ["B", "C", "A", "E", "D"],
+        current: null,
+        focus: "D 被访问时，真正要补的是 E 的后继线索：E 的右边原来空，所以 E 的后继就是 D。",
+        meaning: "“当前结点的前驱”看当前左空不空；“前一个结点的后继”看 pre 的右空不空。D 这一步主要触发第二件事。",
+        explain: "弹出 D 并访问。D 有左孩子 E，所以不补 D 的前驱线索。<br>但现在的 pre 是 E，而 <strong>E 的右指针原本为空</strong>，所以要执行：<strong>E.RTag = 1，E.rchild = D</strong>。<br>访问后 pre 改成 D，输出序列终于成为完整的 <strong>B C A E D</strong>。D 没有右孩子，因此 p 还是 NULL。",
+        code: [6, 8, 9, 10, 11],
+        activeEdges: [],
+        freshThreads: ["E-R"]
+      },
+      {
+        slide: 51,
+        title: "收尾完成",
+        p: "NULL",
+        pre: "D",
+        stack: [],
+        output: ["B", "C", "A", "E", "D"],
+        visited: ["B", "C", "A", "E", "D"],
+        current: null,
+        focus: "最后一定别漏：中序最后一个结点 D 的后继不是普通结点，而是头结点 t；同时 t 的右边也要回指 D。",
+        meaning: "这一步把线索树首尾闭合，后续遍历时就能通过头结点判断开始和结束位置。",
+        explain: "循环结束后，栈空且 p = NULL，说明所有结点都已经按中序访问完。最后执行收尾：<strong>D.RTag = 1，D.rchild = t，t.rchild = D</strong>。<br>至此，这棵树的中序线索化完全结束。最终中序序列是 <strong>B C A E D</strong>，最终线程关系是：<strong>B←t，C←B，C→A，E←A，E→D，D→t</strong>。",
+        code: [14],
+        activeEdges: [],
+        freshThreads: ["D-R", "T-R"]
+      }
+    ];
+
+    const nodes = {
+      A: { x: 460, y: 100 },
+      B: { x: 270, y: 230 },
+      C: { x: 380, y: 360 },
+      D: { x: 650, y: 230 },
+      E: { x: 540, y: 360 },
+      t: { x: 834, y: 82 }
+    };
+
+    const baseState = {
+      t: { l: "A", LTag: 0, data: "t", RTag: 1, r: "t" },
+      A: { l: "B", LTag: 0, data: "A", RTag: 0, r: "D" },
+      B: { l: "^", LTag: 0, data: "B", RTag: 0, r: "C" },
+      C: { l: "^", LTag: 0, data: "C", RTag: 0, r: "^" },
+      D: { l: "E", LTag: 0, data: "D", RTag: 0, r: "^" },
+      E: { l: "^", LTag: 0, data: "E", RTag: 0, r: "^" }
+    };
+
+    const threadMilestones = {
+      4: [{ key: "B", side: "L", to: "t" }],
+      7: [{ key: "C", side: "L", to: "B" }],
+      8: [{ key: "C", side: "R", to: "A" }],
+      12: [{ key: "E", side: "L", to: "A" }],
+      14: [{ key: "E", side: "R", to: "D" }],
+      15: [{ key: "D", side: "R", to: "t" }, { key: "t", side: "R", to: "D" }]
+    };
+
+    const structOrder = ["t", "A", "B", "C", "D", "E"];
+    let currentStep = 0;
+    let timer = null;
+
+    const slider = document.getElementById("slider");
+    const playBtn = document.getElementById("playBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const speedSel = document.getElementById("speedSel");
+
+    function cloneState() {
+      return JSON.parse(JSON.stringify(baseState));
+    }
+
+    function getNodeState(index) {
+      const state = cloneState();
+      for (let i = 0; i <= index; i++) {
+        const changes = threadMilestones[i] || [];
+        changes.forEach(({ key, side, to }) => {
+          if (side === "L") {
+            state[key].LTag = 1;
+            state[key].l = to;
+          } else {
+            state[key].RTag = 1;
+            state[key].r = to;
+          }
+        });
+      }
+      return state;
+    }
+
+    function threadVisible(stepIndex, id) {
+      const requires = {
+        "B-L": 4,
+        "C-L": 7,
+        "C-R": 8,
+        "E-L": 12,
+        "E-R": 14,
+        "D-R": 15,
+        "T-R": 15,
+        "T-L": 0
+      };
+      return stepIndex >= requires[id];
+    }
+
+    function setThreadClass(id, visible, isNew) {
+      const el = document.getElementById("thread-" + id);
+      el.style.display = visible ? "block" : "none";
+      el.classList.toggle("new", isNew);
+    }
+
+    function renderCode(activeLines) {
+      const box = document.getElementById("codeBox");
+      box.innerHTML = codeLines.map((line, idx) => {
+        const no = idx + 1;
+        const active = activeLines.includes(no) ? " active" : "";
+        return `<div class="code-line${active}"><div class="no">${no}</div><div>${line}</div></div>`;
+      }).join("");
+    }
+
+    function renderStack(stack) {
+      const box = document.getElementById("stackBox");
+      const slots = 5;
+      const html = [];
+      for (let i = 0; i < stack.length; i++) {
+        const top = i === stack.length - 1 ? " top" : "";
+        html.push(`<div class="stack-item${top}">P-&gt;${stack[i]}</div>`);
+      }
+      for (let i = stack.length; i < slots; i++) {
+        html.push(`<div class="stack-slot">空</div>`);
+      }
+      box.innerHTML = html.join("");
+    }
+
+    function renderOutput(output) {
+      const box = document.getElementById("outputBox");
+      if (!output.length) {
+        box.innerHTML = `<div style="color:var(--muted);line-height:1.8;">还没有访问任何结点。<br>输出序列会随着“弹栈访问”逐步增长。</div>`;
+        return;
+      }
+      box.innerHTML = output.map(ch => `<span class="chip">${ch}</span>`).join("");
+    }
+
+    function renderStruct(step, state) {
+      const grid = document.getElementById("structGrid");
+      grid.innerHTML = structOrder.map(key => {
+        const item = state[key];
+        const leftClass = item.LTag === 1 ? "thread-left" : "";
+        const leftTag = item.LTag === 1 ? "tag-one" : "";
+        const rightTag = item.RTag === 1 ? "tag-one" : "";
+        const rightClass = item.RTag === 1 ? "thread-right" : "";
+        const leftDesc = item.LTag === 0 ? `左指针指向 ${item.l === "^" ? "空" : item.l + "（左孩子）"}` : `左指针改成线索，指向前驱 ${item.l}`;
+        const rightDesc = item.RTag === 0 ? `右指针指向 ${item.r === "^" ? "空" : item.r + "（右孩子）"}` : `右指针改成线索，指向后继 ${item.r}`;
+        const highlight = (step.current === key || step.pre === key) ? ` style="box-shadow:0 0 0 2px ${step.current === key ? "#f59e0b" : "#8b5cf6"} inset;"` : "";
+        return `
+          <div class="struct-card"${highlight}>
+            <h3>${key === "t" ? "头结点 t" : "结点 " + key}</h3>
+            <div class="struct-row">
+              <div class="${leftClass}">${item.l}</div>
+              <div class="${leftTag}">${item.LTag}</div>
+              <div>${item.data}</div>
+              <div class="${rightTag}">${item.RTag}</div>
+              <div class="${rightClass}">${item.r}</div>
+            </div>
+            <div class="struct-desc">${leftDesc}<br>${rightDesc}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function updateNodeClasses(step) {
+      ["A", "B", "C", "D", "E"].forEach(key => {
+        const group = document.getElementById("group-" + key);
+        group.classList.remove("current", "pre", "visited");
+        if (step.visited.includes(key)) {
+          group.classList.add("visited");
+        }
+        if (step.pre === key) {
+          group.classList.add("pre");
+        }
+        if (step.current === key) {
+          group.classList.add("current");
+        }
+      });
+    }
+
+    function updatePointers(step) {
+      const pLabel = document.getElementById("label-p");
+      const preLabel = document.getElementById("label-pre");
+
+      if (step.current && nodes[step.current]) {
+        pLabel.textContent = "p";
+        pLabel.setAttribute("x", nodes[step.current].x - 34);
+        pLabel.setAttribute("y", nodes[step.current].y - 52);
+      } else {
+        pLabel.textContent = step.p === "NULL" ? "p = NULL" : "";
+        pLabel.setAttribute("x", 720);
+        pLabel.setAttribute("y", 520);
+      }
+
+      if (step.pre && nodes[step.pre]) {
+        preLabel.textContent = "pre";
+        preLabel.setAttribute("x", nodes[step.pre].x + 30);
+        preLabel.setAttribute("y", nodes[step.pre].y + 54);
+      } else {
+        preLabel.textContent = "";
+      }
+    }
+
+    function updateEdges(step) {
+      ["A-B", "A-D", "B-C", "D-E"].forEach(id => {
+        document.getElementById("edge-" + id).classList.toggle("focus", step.activeEdges.includes(id));
+      });
+
+      ["B-L", "C-L", "C-R", "E-L", "E-R", "D-R", "T-R", "T-L"].forEach(id => {
+        setThreadClass(id, threadVisible(currentStep, id), step.freshThreads.includes(id));
+      });
+    }
+
+    function renderStep(index) {
+      currentStep = index;
+      slider.value = index;
+      const step = steps[index];
+      const state = getNodeState(index);
+
+      document.getElementById("stepTitle").textContent = `${index + 1} / ${steps.length} · ${step.title}`;
+      document.getElementById("stepSlide").textContent = `第 ${step.slide} 页`;
+      document.getElementById("stepP").textContent = step.p;
+      document.getElementById("stepPre").textContent = step.pre;
+      document.getElementById("stepStackTop").textContent = step.stack.length ? `P->${step.stack[step.stack.length - 1]}` : "栈空";
+      document.getElementById("stepOutput").textContent = step.output.length ? step.output.join(" ") : "尚未输出";
+      document.getElementById("explainBox").innerHTML = step.explain;
+      document.getElementById("focusBox").textContent = step.focus;
+      document.getElementById("meaningBox").textContent = step.meaning;
+
+      renderStack(step.stack);
+      renderOutput(step.output);
+      renderCode(step.code);
+      renderStruct(step, state);
+      updateNodeClasses(step);
+      updatePointers(step);
+      updateEdges(step);
+    }
+
+    function stopPlay() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    }
+
+    function play() {
+      stopPlay();
+      timer = setInterval(() => {
+        if (currentStep >= steps.length - 1) {
+          stopPlay();
+          return;
+        }
+        renderStep(currentStep + 1);
+      }, Number(speedSel.value));
+    }
+
+    prevBtn.addEventListener("click", () => {
+      stopPlay();
+      renderStep(Math.max(0, currentStep - 1));
+    });
+
+    nextBtn.addEventListener("click", () => {
+      stopPlay();
+      renderStep(Math.min(steps.length - 1, currentStep + 1));
+    });
+
+    resetBtn.addEventListener("click", () => {
+      stopPlay();
+      renderStep(0);
+    });
+
+    playBtn.addEventListener("click", play);
+    pauseBtn.addEventListener("click", stopPlay);
+    slider.addEventListener("input", e => {
+      stopPlay();
+      renderStep(Number(e.target.value));
+    });
+    speedSel.addEventListener("change", () => {
+      if (timer) play();
+    });
+
+    renderStep(0);
+  </script>
+</body>
+</html>

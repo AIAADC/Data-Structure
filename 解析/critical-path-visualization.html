@@ -1,0 +1,1035 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>关键路径动态可视化</title>
+  <style>
+    :root {
+      --bg: #f5eee5;
+      --paper: rgba(255, 251, 246, .97);
+      --paper-strong: #fffdfa;
+      --line: #dac9b8;
+      --ink: #241d17;
+      --muted: #6f655c;
+      --blue: #2563eb;
+      --blue-soft: #dbeafe;
+      --green: #15803d;
+      --green-soft: #dcfce7;
+      --amber: #d97706;
+      --amber-soft: #fff4d6;
+      --red: #dc2626;
+      --red-soft: #fee2e2;
+      --violet: #7c3aed;
+      --violet-soft: #ede9fe;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, #fff8ef 0, transparent 28%),
+        radial-gradient(circle at bottom right, #dbeafe 0, transparent 24%),
+        var(--bg);
+    }
+
+    main {
+      max-width: 1540px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: 34px;
+      font-weight: 900;
+    }
+
+    .lead {
+      color: var(--muted);
+      line-height: 1.85;
+      font-size: 17px;
+      margin-bottom: 18px;
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: auto auto auto auto auto 220px 1fr;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    button,
+    select {
+      height: 44px;
+      border-radius: 10px;
+      font-size: 16px;
+    }
+
+    button {
+      border: 0;
+      background: var(--ink);
+      color: #fff;
+      padding: 0 16px;
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    button.secondary {
+      background: #75685d;
+    }
+
+    select {
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 0 12px;
+      color: var(--ink);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--blue);
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .card,
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--paper);
+      backdrop-filter: blur(4px);
+    }
+
+    .card {
+      min-height: 100px;
+      padding: 14px 16px;
+    }
+
+    .card b {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+
+    .card span {
+      display: block;
+      font-size: 24px;
+      line-height: 1.25;
+      font-weight: 900;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      padding: 18px;
+    }
+
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 22px;
+    }
+
+    .explain {
+      border-left: 5px solid var(--blue);
+      background: var(--paper-strong);
+      border-radius: 10px;
+      padding: 16px 18px;
+      font-size: 18px;
+      line-height: 1.85;
+      min-height: 214px;
+      margin-bottom: 16px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .box {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+    }
+
+    .b-ve { background: var(--amber-soft); }
+    .b-vl { background: var(--violet-soft); }
+    .b-calc { background: var(--green-soft); }
+    .b-key { background: var(--red-soft); }
+
+    .graph-wrap {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: linear-gradient(180deg, #fff 0%, #fff9f4 100%);
+      padding: 14px;
+      margin-bottom: 16px;
+      overflow: hidden;
+    }
+
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .edge {
+      stroke: #b39f8d;
+      stroke-width: 3.2;
+      stroke-linecap: round;
+      transition: .28s ease;
+    }
+
+    .edge.forward {
+      stroke: var(--amber);
+      stroke-width: 4.8;
+    }
+
+    .edge.backward {
+      stroke: var(--violet);
+      stroke-width: 4.8;
+      stroke-dasharray: 10 8;
+    }
+
+    .edge.calc {
+      stroke: var(--green);
+      stroke-width: 5.6;
+    }
+
+    .edge.key {
+      stroke: var(--red);
+      stroke-width: 6.2;
+      filter: drop-shadow(0 0 8px rgba(220, 38, 38, .25));
+    }
+
+    .weight {
+      font-size: 20px;
+      font-weight: 900;
+      fill: var(--ink);
+      paint-order: stroke;
+      stroke: #fff;
+      stroke-width: 5px;
+      stroke-linejoin: round;
+    }
+
+    .edge-name {
+      font-size: 16px;
+      font-weight: 900;
+      fill: #475569;
+      paint-order: stroke;
+      stroke: #fff;
+      stroke-width: 4px;
+    }
+
+    .node-circle {
+      fill: #fff;
+      stroke: #8f8375;
+      stroke-width: 2.8;
+      transition: .25s ease;
+    }
+
+    .node-label {
+      text-anchor: middle;
+      dominant-baseline: middle;
+      font-size: 24px;
+      font-weight: 900;
+      fill: var(--ink);
+    }
+
+    .ve-label,
+    .vl-label {
+      font-size: 15px;
+      font-weight: 900;
+      text-anchor: middle;
+    }
+
+    .ve-label { fill: #b45309; }
+    .vl-label { fill: #6d28d9; }
+
+    .node.current-ve .node-circle {
+      fill: var(--amber-soft);
+      stroke: var(--amber);
+      stroke-width: 5;
+    }
+
+    .node.current-vl .node-circle {
+      fill: var(--violet-soft);
+      stroke: var(--violet);
+      stroke-width: 5;
+    }
+
+    .node.current-calc .node-circle {
+      fill: var(--green-soft);
+      stroke: var(--green);
+      stroke-width: 5;
+    }
+
+    .hint-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .note {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--paper-strong);
+      padding: 14px 16px;
+      line-height: 1.8;
+    }
+
+    .note b {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+    }
+
+    th,
+    td {
+      border: 1px solid var(--line);
+      padding: 10px 8px;
+      text-align: center;
+      font-size: 15px;
+    }
+
+    th {
+      background: #efe3d4;
+      font-weight: 900;
+    }
+
+    tr.current td {
+      background: var(--green-soft);
+    }
+
+    tr.key td {
+      background: var(--red-soft);
+    }
+
+    .code {
+      margin-top: 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #171311;
+      color: #f8f3ec;
+      overflow: hidden;
+    }
+
+    .code-header {
+      padding: 12px 14px;
+      background: #221c18;
+      color: #d6ccc0;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .code-line {
+      display: grid;
+      grid-template-columns: 42px 1fr;
+      gap: 12px;
+      padding: 8px 14px;
+      border-left: 4px solid transparent;
+      font-size: 15px;
+      line-height: 1.7;
+      transition: .16s ease;
+    }
+
+    .code-line .no {
+      color: #8f8476;
+      text-align: right;
+      user-select: none;
+    }
+
+    .code-line.active {
+      background: rgba(37, 99, 235, .16);
+      border-left-color: var(--blue);
+    }
+
+    .chip-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-height: 52px;
+    }
+
+    .chip {
+      min-width: 68px;
+      min-height: 40px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 12px;
+      font-size: 17px;
+      font-weight: 900;
+      background: #fff;
+      animation: popIn .3s ease;
+    }
+
+    .chip.ve {
+      background: var(--amber-soft);
+      border-color: #fdba74;
+      color: #b45309;
+    }
+
+    .chip.vl {
+      background: var(--violet-soft);
+      border-color: #c4b5fd;
+      color: #6d28d9;
+    }
+
+    .chip.key {
+      background: var(--red-soft);
+      border-color: #fca5a5;
+      color: #991b1b;
+    }
+
+    .small {
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(.86); opacity: .2; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @media (max-width: 1180px) {
+      .summary { grid-template-columns: repeat(3, 1fr); }
+      .layout { grid-template-columns: 1fr; }
+      .toolbar { grid-template-columns: 1fr 1fr 1fr; }
+    }
+
+    @media (max-width: 760px) {
+      main { padding: 16px; }
+      h1 { font-size: 28px; }
+      .summary, .hint-grid { grid-template-columns: 1fr; }
+      .toolbar { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>关键路径动态可视化</h1>
+    <div class="lead">
+      这页把你 PPT 里的关键路径例题拆成了三段连续动画：先按拓扑序列正向推 <strong>Ve</strong>，
+      再逆向推 <strong>Vl</strong>，最后逐条计算活动的 <strong>e / l / 余量</strong>，把关键活动和关键路径自己“长出来”。
+    </div>
+
+    <div class="toolbar">
+      <button id="prevBtn">上一步</button>
+      <button id="playBtn">自动播放</button>
+      <button class="secondary" id="pauseBtn">暂停</button>
+      <button class="secondary" id="nextBtn">下一步</button>
+      <button class="secondary" id="resetBtn">重置</button>
+      <select id="speedSel">
+        <option value="2800">慢速讲解</option>
+        <option value="1800" selected>正常速度</option>
+        <option value="900">快速回放</option>
+      </select>
+      <input id="slider" type="range" min="0" max="0" value="0">
+    </div>
+
+    <div class="summary">
+      <div class="card"><b>当前步骤</b><span id="stepTitle"></span></div>
+      <div class="card"><b>阶段</b><span id="stepPhase"></span></div>
+      <div class="card"><b>当前对象</b><span id="stepTarget"></span></div>
+      <div class="card"><b>工程最短工期</b><span id="stepDuration"></span></div>
+      <div class="card"><b>已识别关键活动</b><span id="stepKeyCount"></span></div>
+      <div class="card"><b>关键路径</b><span id="stepPath"></span></div>
+    </div>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>图上发生了什么</h2>
+        <div class="explain" id="explainBox"></div>
+
+        <div class="legend">
+          <span class="tag"><span class="box b-ve"></span>正在正向计算 Ve</span>
+          <span class="tag"><span class="box b-vl"></span>正在逆向计算 Vl</span>
+          <span class="tag"><span class="box b-calc"></span>正在计算活动 e/l</span>
+          <span class="tag"><span class="box b-key"></span>关键活动 / 关键路径</span>
+        </div>
+
+        <div class="graph-wrap">
+          <svg viewBox="0 0 980 560" aria-label="关键路径图动画">
+            <line id="edge-a1" class="edge" x1="110" y1="210" x2="290" y2="92"></line>
+            <line id="edge-a2" class="edge" x1="110" y1="210" x2="290" y2="286"></line>
+            <line id="edge-a3" class="edge" x1="110" y1="210" x2="290" y2="420"></line>
+            <line id="edge-a4" class="edge" x1="324" y1="92" x2="514" y2="210"></line>
+            <line id="edge-a5" class="edge" x1="324" y1="286" x2="514" y2="210"></line>
+            <line id="edge-a6" class="edge" x1="324" y1="420" x2="514" y2="420"></line>
+            <line id="edge-a7" class="edge" x1="548" y1="210" x2="718" y2="92"></line>
+            <line id="edge-a8" class="edge" x1="548" y1="210" x2="718" y2="286"></line>
+            <line id="edge-a9" class="edge" x1="548" y1="420" x2="718" y2="286"></line>
+            <line id="edge-a10" class="edge" x1="752" y1="92" x2="902" y2="210"></line>
+            <line id="edge-a11" class="edge" x1="752" y1="286" x2="902" y2="210"></line>
+
+            <text class="edge-name" x="195" y="110">a1</text>
+            <text class="edge-name" x="190" y="250">a2</text>
+            <text class="edge-name" x="188" y="350">a3</text>
+            <text class="edge-name" x="405" y="120">a4</text>
+            <text class="edge-name" x="406" y="252">a5</text>
+            <text class="edge-name" x="410" y="405">a6</text>
+            <text class="edge-name" x="624" y="115">a7</text>
+            <text class="edge-name" x="624" y="236">a8</text>
+            <text class="edge-name" x="625" y="360">a9</text>
+            <text class="edge-name" x="818" y="115">a10</text>
+            <text class="edge-name" x="818" y="255">a11</text>
+
+            <text class="weight" x="210" y="92">6</text>
+            <text class="weight" x="205" y="220">4</text>
+            <text class="weight" x="205" y="310">5</text>
+            <text class="weight" x="410" y="157">1</text>
+            <text class="weight" x="409" y="245">1</text>
+            <text class="weight" x="423" y="408">2</text>
+            <text class="weight" x="624" y="146">9</text>
+            <text class="weight" x="622" y="245">7</text>
+            <text class="weight" x="628" y="336">4</text>
+            <text class="weight" x="823" y="145">2</text>
+            <text class="weight" x="824" y="230">4</text>
+
+            <g id="node-1" class="node">
+              <circle class="node-circle" cx="90" cy="210" r="30"></circle>
+              <text class="node-label" x="90" y="210">1</text>
+              <text class="ve-label" id="ve-node-1" x="90" y="166">Ve=?</text>
+              <text class="vl-label" id="vl-node-1" x="90" y="258">Vl=?</text>
+            </g>
+            <g id="node-2" class="node">
+              <circle class="node-circle" cx="310" cy="92" r="30"></circle>
+              <text class="node-label" x="310" y="92">2</text>
+              <text class="ve-label" id="ve-node-2" x="310" y="48">Ve=?</text>
+              <text class="vl-label" id="vl-node-2" x="310" y="140">Vl=?</text>
+            </g>
+            <g id="node-3" class="node">
+              <circle class="node-circle" cx="310" cy="286" r="30"></circle>
+              <text class="node-label" x="310" y="286">3</text>
+              <text class="ve-label" id="ve-node-3" x="310" y="242">Ve=?</text>
+              <text class="vl-label" id="vl-node-3" x="310" y="334">Vl=?</text>
+            </g>
+            <g id="node-4" class="node">
+              <circle class="node-circle" cx="310" cy="420" r="30"></circle>
+              <text class="node-label" x="310" y="420">4</text>
+              <text class="ve-label" id="ve-node-4" x="310" y="376">Ve=?</text>
+              <text class="vl-label" id="vl-node-4" x="310" y="468">Vl=?</text>
+            </g>
+            <g id="node-5" class="node">
+              <circle class="node-circle" cx="530" cy="210" r="30"></circle>
+              <text class="node-label" x="530" y="210">5</text>
+              <text class="ve-label" id="ve-node-5" x="530" y="166">Ve=?</text>
+              <text class="vl-label" id="vl-node-5" x="530" y="258">Vl=?</text>
+            </g>
+            <g id="node-6" class="node">
+              <circle class="node-circle" cx="530" cy="420" r="30"></circle>
+              <text class="node-label" x="530" y="420">6</text>
+              <text class="ve-label" id="ve-node-6" x="530" y="376">Ve=?</text>
+              <text class="vl-label" id="vl-node-6" x="530" y="468">Vl=?</text>
+            </g>
+            <g id="node-7" class="node">
+              <circle class="node-circle" cx="738" cy="92" r="30"></circle>
+              <text class="node-label" x="738" y="92">7</text>
+              <text class="ve-label" id="ve-node-7" x="738" y="48">Ve=?</text>
+              <text class="vl-label" id="vl-node-7" x="738" y="140">Vl=?</text>
+            </g>
+            <g id="node-8" class="node">
+              <circle class="node-circle" cx="738" cy="286" r="30"></circle>
+              <text class="node-label" x="738" y="286">8</text>
+              <text class="ve-label" id="ve-node-8" x="738" y="242">Ve=?</text>
+              <text class="vl-label" id="vl-node-8" x="738" y="334">Vl=?</text>
+            </g>
+            <g id="node-9" class="node">
+              <circle class="node-circle" cx="922" cy="210" r="30"></circle>
+              <text class="node-label" x="922" y="210">9</text>
+              <text class="ve-label" id="ve-node-9" x="922" y="166">Ve=?</text>
+              <text class="vl-label" id="vl-node-9" x="922" y="258">Vl=?</text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="hint-grid">
+          <div class="note">
+            <b>这一刻你该盯住什么</b>
+            <div id="focusBox"></div>
+          </div>
+          <div class="note">
+            <b>算法含义</b>
+            <div id="meaningBox"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>数值表与关键活动</h2>
+
+        <div class="hint-grid">
+          <div class="note">
+            <b>当前 Ve 值</b>
+            <div id="veBox" class="chip-wrap"></div>
+          </div>
+          <div class="note">
+            <b>当前 Vl 值</b>
+            <div id="vlBox" class="chip-wrap"></div>
+          </div>
+        </div>
+
+        <div class="note" style="margin-bottom:16px;">
+          <b>当前关键活动</b>
+          <div id="keyBox" class="chip-wrap"></div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>活动</th>
+                <th>弧</th>
+                <th>时长</th>
+                <th>e</th>
+                <th>l</th>
+                <th>l-e</th>
+              </tr>
+            </thead>
+            <tbody id="activityTableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="code">
+          <div class="code-header">关键路径求解流程</div>
+          <div id="codeBox"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const vertices = [1,2,3,4,5,6,7,8,9];
+    const topo = [1,2,3,4,5,6,7,8,9];
+    const reverseTopo = topo.slice().reverse();
+
+    const edges = [
+      { name: "a1", from: 1, to: 2, w: 6 },
+      { name: "a2", from: 1, to: 3, w: 4 },
+      { name: "a3", from: 1, to: 4, w: 5 },
+      { name: "a4", from: 2, to: 5, w: 1 },
+      { name: "a5", from: 3, to: 5, w: 1 },
+      { name: "a6", from: 4, to: 6, w: 2 },
+      { name: "a7", from: 5, to: 7, w: 9 },
+      { name: "a8", from: 5, to: 8, w: 7 },
+      { name: "a9", from: 6, to: 8, w: 4 },
+      { name: "a10", from: 7, to: 9, w: 2 },
+      { name: "a11", from: 8, to: 9, w: 4 }
+    ];
+
+    const incoming = {};
+    const outgoing = {};
+    vertices.forEach(v => {
+      incoming[v] = [];
+      outgoing[v] = [];
+    });
+    edges.forEach(edge => {
+      incoming[edge.to].push(edge);
+      outgoing[edge.from].push(edge);
+    });
+
+    const codeLines = [
+      "按拓扑序列从前往后计算各事件的 Ve。",
+      "终点事件的 Ve 就是工程最短完成时间。",
+      "令 Vl(终点) = Ve(终点)，按逆拓扑序列从后往前计算各事件的 Vl。",
+      "对每条活动 a=<j,k>：e(a)=Ve(j)。",
+      "对每条活动 a=<j,k>：l(a)=Vl(k)-dut(<j,k>)。",
+      "计算余量 l-e，找出余量为 0 的关键活动。",
+      "关键活动连成的路径，就是关键路径。"
+    ];
+
+    function clone(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function edgeId(name) {
+      return `edge-${name}`;
+    }
+
+    function computeModel() {
+      const ve = {};
+      const vl = {};
+      vertices.forEach(v => {
+        ve[v] = v === 1 ? 0 : null;
+        vl[v] = null;
+      });
+
+      const eMap = {};
+      const lMap = {};
+      const slackMap = {};
+      const keyActs = [];
+      const steps = [];
+
+      steps.push({
+        title: "初始化",
+        phase: "准备",
+        target: "起点事件 V1",
+        ve: clone(ve),
+        vl: clone(vl),
+        currentNode: 1,
+        currentEdges: [],
+        mode: "ve",
+        activityData: {},
+        keyActs: [],
+        explain: "关键路径问题要先算事件的最早发生时间 <strong>Ve</strong>。因为源点事件 <strong>V1</strong> 一开始就发生，所以先令 <strong>Ve(1)=0</strong>。",
+        focus: "先把图理解成：点是事件，边是活动，边上的数字是活动持续时间。",
+        meaning: "Ve 表示某事件最早何时能发生，它要等前面所有相关活动都做完。",
+        code: [1]
+      });
+
+      for (const v of topo.slice(1)) {
+        const candidates = incoming[v].map(edge => ({
+          edge: edge.name,
+          from: edge.from,
+          to: edge.to,
+          value: ve[edge.from] + edge.w
+        }));
+        ve[v] = Math.max(...candidates.map(item => item.value));
+        steps.push({
+          title: `正推 Ve(${v})`,
+          phase: "求 Ve",
+          target: `事件 V${v}`,
+          ve: clone(ve),
+          vl: clone(vl),
+          currentNode: v,
+          currentEdges: incoming[v].map(edge => edge.name),
+          mode: "ve",
+          activityData: {},
+          keyActs: [],
+          explain: `现在按拓扑序列正向推 <strong>Ve(${v})</strong>。所有指向 V${v} 的活动都可能把时间传到这里，所以要算每条前驱路径到达 V${v} 的时间，再取最大值。<br><strong>本轮候选：</strong>${candidates.map(item => `通过 ${item.edge} 得到 ${item.value}`).join("；")}。因此 <strong>Ve(${v})=${ve[v]}</strong>。`,
+          focus: "求 Ve 时要取最大，因为事件必须等所有前驱活动中最晚完成的那个。",
+          meaning: "Ve 越大，说明这件事最早也得更晚才能发生。",
+          code: [1]
+        });
+      }
+
+      steps.push({
+        title: "得到工程最短工期",
+        phase: "求 Ve",
+        target: "终点事件 V9",
+        ve: clone(ve),
+        vl: clone(vl),
+        currentNode: 9,
+        currentEdges: [],
+        mode: "ve",
+        activityData: {},
+        keyActs: [],
+        explain: `终点事件 <strong>V9</strong> 的最早发生时间就是整个工程的最短完成时间，因此这道题的最短工期是 <strong>Ve(9)=${ve[9]}</strong>。`,
+        focus: "记住：关键路径问题里，终点的 Ve 就是整个工程至少需要多久。",
+        meaning: "任何安排都不可能比这更快完成整个工程。",
+        code: [2]
+      });
+
+      vl[9] = ve[9];
+      steps.push({
+        title: "初始化 Vl(9)",
+        phase: "求 Vl",
+        target: "终点事件 V9",
+        ve: clone(ve),
+        vl: clone(vl),
+        currentNode: 9,
+        currentEdges: [],
+        mode: "vl",
+        activityData: {},
+        keyActs: [],
+        explain: `逆向计算 <strong>Vl</strong> 时，要先从终点开始。终点事件不能晚于工程完工时间，所以令 <strong>Vl(9)=Ve(9)=${ve[9]}</strong>。`,
+        focus: "Vl 表示某事件最迟什么时候发生还不至于拖工期。",
+        meaning: "终点如果再晚，就直接拖工程，所以终点的 Vl 和 Ve 相同。",
+        code: [3]
+      });
+
+      for (const v of reverseTopo.slice(1)) {
+        const candidates = outgoing[v].map(edge => ({
+          edge: edge.name,
+          from: edge.from,
+          to: edge.to,
+          value: vl[edge.to] - edge.w
+        }));
+        vl[v] = Math.min(...candidates.map(item => item.value));
+        steps.push({
+          title: `逆推 Vl(${v})`,
+          phase: "求 Vl",
+          target: `事件 V${v}`,
+          ve: clone(ve),
+          vl: clone(vl),
+          currentNode: v,
+          currentEdges: outgoing[v].map(edge => edge.name),
+          mode: "vl",
+          activityData: {},
+          keyActs: [],
+          explain: `现在按逆拓扑序列反向推 <strong>Vl(${v})</strong>。所有从 V${v} 发出的活动都会限制它最晚能拖到什么时候，所以要对每个后继算 <strong>Vl(后继)-活动时长</strong>，然后取最小值。<br><strong>本轮候选：</strong>${candidates.map(item => `通过 ${item.edge} 得到 ${item.value}`).join("；")}。因此 <strong>Vl(${v})=${vl[v]}</strong>。`,
+          focus: "求 Vl 时取最小，因为只要晚过最紧的那个限制，后面就会被拖慢。",
+          meaning: "Vl 越小，说明这个事件越不能晚。",
+          code: [3]
+        });
+      }
+
+      const activityData = {};
+      for (const edge of edges) {
+        eMap[edge.name] = ve[edge.from];
+        lMap[edge.name] = vl[edge.to] - edge.w;
+        slackMap[edge.name] = lMap[edge.name] - eMap[edge.name];
+        if (slackMap[edge.name] === 0) keyActs.push(edge.name);
+        activityData[edge.name] = {
+          e: eMap[edge.name],
+          l: lMap[edge.name],
+          slack: slackMap[edge.name]
+        };
+
+        steps.push({
+          title: `计算活动 ${edge.name}`,
+          phase: "求 e/l",
+          target: `${edge.name}: V${edge.from}→V${edge.to}`,
+          ve: clone(ve),
+          vl: clone(vl),
+          currentNode: null,
+          currentEdges: [edge.name],
+          mode: "calc",
+          activityData: clone(activityData),
+          keyActs: keyActs.slice(),
+          explain: `对活动 <strong>${edge.name}</strong> 而言，它是弧 <strong><${edge.from},${edge.to}></strong>。所以：<br><strong>e(${edge.name})=Ve(${edge.from})=${eMap[edge.name]}</strong><br><strong>l(${edge.name})=Vl(${edge.to})-${edge.w}=${lMap[edge.name]}</strong><br>因此余量 <strong>l-e=${slackMap[edge.name]}</strong>${slackMap[edge.name] === 0 ? "，它是关键活动。" : "，它不是关键活动。"} `,
+          focus: "活动余量就是它最多还能拖多久；余量为 0 的活动一点都不能拖。",
+          meaning: "关键活动是关键路径上的边，也就是任何延误都会直接拖慢工程的活动。",
+          code: [4, 5, 6]
+        });
+      }
+
+      const keyPaths = [
+        "1→2→5→7→9",
+        "1→2→5→8→9"
+      ];
+
+      steps.push({
+        title: "得到关键路径",
+        phase: "完成",
+        target: "关键活动与关键路径",
+        ve: clone(ve),
+        vl: clone(vl),
+        currentNode: null,
+        currentEdges: keyActs.slice(),
+        mode: "key",
+        activityData: clone(activityData),
+        keyActs: keyActs.slice(),
+        explain: `余量为 0 的关键活动有：<strong>${keyActs.join("，")}</strong>。把它们串起来，可以得到两条关键路径：<strong>${keyPaths[0]}</strong> 和 <strong>${keyPaths[1]}</strong>。这两条路径长度都等于 <strong>18</strong>，因此它们共同决定了整个工程的工期。`,
+        focus: "关键路径不一定只有一条，只要有多条同样长的最长路径，都属于关键路径。",
+        meaning: "关键路径上的活动只要任意一个晚了，工程总工期就会跟着晚。",
+        code: [7]
+      });
+
+      return {
+        steps,
+        duration: ve[9],
+        keyActs,
+        keyPaths
+      };
+    }
+
+    const model = computeModel();
+    const steps = model.steps;
+
+    const slider = document.getElementById("slider");
+    const playBtn = document.getElementById("playBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const speedSel = document.getElementById("speedSel");
+
+    let currentStep = 0;
+    let timer = null;
+
+    function renderCode(activeLines) {
+      const box = document.getElementById("codeBox");
+      box.innerHTML = codeLines.map((line, idx) => {
+        const no = idx + 1;
+        const active = activeLines.includes(no) ? " active" : "";
+        return `<div class="code-line${active}"><div class="no">${no}</div><div>${line}</div></div>`;
+      }).join("");
+    }
+
+    function setGraph(step) {
+      vertices.forEach(v => {
+        const node = document.getElementById(`node-${v}`);
+        node.classList.remove("current-ve", "current-vl", "current-calc");
+        document.getElementById(`ve-node-${v}`).textContent = `Ve=${step.ve[v] === null ? "?" : step.ve[v]}`;
+        document.getElementById(`vl-node-${v}`).textContent = `Vl=${step.vl[v] === null ? "?" : step.vl[v]}`;
+      });
+      edges.forEach(edge => {
+        const line = document.getElementById(edgeId(edge.name));
+        line.classList.remove("forward", "backward", "calc", "key");
+      });
+
+      if (step.mode === "ve" && step.currentNode) {
+        document.getElementById(`node-${step.currentNode}`).classList.add("current-ve");
+      }
+      if (step.mode === "vl" && step.currentNode) {
+        document.getElementById(`node-${step.currentNode}`).classList.add("current-vl");
+      }
+      if (step.mode === "calc" && step.currentEdges.length) {
+        const edge = edges.find(item => item.name === step.currentEdges[0]);
+        document.getElementById(`node-${edge.from}`).classList.add("current-calc");
+        document.getElementById(`node-${edge.to}`).classList.add("current-calc");
+      }
+
+      step.currentEdges.forEach(name => {
+        const el = document.getElementById(edgeId(name));
+        if (step.mode === "ve") el.classList.add("forward");
+        else if (step.mode === "vl") el.classList.add("backward");
+        else if (step.mode === "calc") el.classList.add("calc");
+      });
+
+      step.keyActs.forEach(name => {
+        document.getElementById(edgeId(name)).classList.add("key");
+      });
+    }
+
+    function renderVeVl(step) {
+      document.getElementById("veBox").innerHTML = vertices.map(v =>
+        `<span class="chip ve">V${v}:${step.ve[v] === null ? "?" : step.ve[v]}</span>`
+      ).join("");
+      document.getElementById("vlBox").innerHTML = vertices.map(v =>
+        `<span class="chip vl">V${v}:${step.vl[v] === null ? "?" : step.vl[v]}</span>`
+      ).join("");
+    }
+
+    function renderKeyBox(step) {
+      const box = document.getElementById("keyBox");
+      if (!step.keyActs.length) {
+        box.innerHTML = `<span class="small">关键活动还没有全部显现出来。</span>`;
+        return;
+      }
+      box.innerHTML = step.keyActs.map(name => `<span class="chip key">${name}</span>`).join("");
+    }
+
+    function renderActivityTable(step) {
+      const body = document.getElementById("activityTableBody");
+      body.innerHTML = edges.map(edge => {
+        const data = step.activityData[edge.name];
+        let cls = "";
+        if (step.currentEdges.includes(edge.name)) cls = "current";
+        if (step.keyActs.includes(edge.name) && !step.currentEdges.includes(edge.name)) cls = "key";
+        return `
+          <tr class="${cls}">
+            <td>${edge.name}</td>
+            <td>&lt;${edge.from},${edge.to}&gt;</td>
+            <td>${edge.w}</td>
+            <td>${data ? data.e : "?"}</td>
+            <td>${data ? data.l : "?"}</td>
+            <td>${data ? data.slack : "?"}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderStep(index) {
+      currentStep = index;
+      slider.value = index;
+      const step = steps[index];
+
+      document.getElementById("stepTitle").textContent = `${index + 1} / ${steps.length} · ${step.title}`;
+      document.getElementById("stepPhase").textContent = step.phase;
+      document.getElementById("stepTarget").textContent = step.target;
+      document.getElementById("stepDuration").textContent = model.duration;
+      document.getElementById("stepKeyCount").textContent = `${step.keyActs.length} 个`;
+      document.getElementById("stepPath").textContent = step.phase === "完成" ? model.keyPaths.join(" / ") : "尚在计算";
+      document.getElementById("explainBox").innerHTML = step.explain;
+      document.getElementById("focusBox").textContent = step.focus;
+      document.getElementById("meaningBox").textContent = step.meaning;
+
+      setGraph(step);
+      renderVeVl(step);
+      renderKeyBox(step);
+      renderActivityTable(step);
+      renderCode(step.code);
+    }
+
+    function stopPlay() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    }
+
+    function play() {
+      stopPlay();
+      timer = setInterval(() => {
+        if (currentStep >= steps.length - 1) {
+          stopPlay();
+          return;
+        }
+        renderStep(currentStep + 1);
+      }, Number(speedSel.value));
+    }
+
+    prevBtn.addEventListener("click", () => {
+      stopPlay();
+      renderStep(Math.max(0, currentStep - 1));
+    });
+    nextBtn.addEventListener("click", () => {
+      stopPlay();
+      renderStep(Math.min(steps.length - 1, currentStep + 1));
+    });
+    resetBtn.addEventListener("click", () => {
+      stopPlay();
+      renderStep(0);
+    });
+    playBtn.addEventListener("click", play);
+    pauseBtn.addEventListener("click", stopPlay);
+    speedSel.addEventListener("change", () => {
+      if (timer) play();
+    });
+    slider.max = steps.length - 1;
+    slider.addEventListener("input", e => {
+      stopPlay();
+      renderStep(Number(e.target.value));
+    });
+
+    renderStep(0);
+  </script>
+</body>
+</html>

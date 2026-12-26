@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>KMP 算法动态可视化</title>
+  <style>
+    :root {
+      --ink: #17202a;
+      --muted: #5d6673;
+      --line: #d8dee8;
+      --paper: #fbfcff;
+      --panel: #ffffff;
+      --green: #1f9d62;
+      --green-soft: #def7ea;
+      --red: #d64545;
+      --red-soft: #ffe1df;
+      --amber: #b56b00;
+      --amber-soft: #fff1d6;
+      --teal: #087f8c;
+      --teal-soft: #dff6f8;
+      --blue: #2864b4;
+      --blue-soft: #e6f0ff;
+      --slate: #344055;
+      --shadow: 0 18px 45px rgba(23, 32, 42, 0.08);
+      --radius: 8px;
+      --cell: clamp(34px, 5.4vw, 52px);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        linear-gradient(180deg, #f7f9fc 0%, #eef4f4 42%, #f8f4ed 100%);
+      font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", Arial, sans-serif;
+      letter-spacing: 0;
+    }
+
+    .app {
+      width: min(1180px, calc(100vw - 28px));
+      margin: 0 auto;
+      padding: 28px 0 42px;
+    }
+
+    header {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 18px;
+      align-items: end;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(28px, 4vw, 48px);
+      line-height: 1.04;
+      font-weight: 850;
+    }
+
+    .subtitle {
+      margin: 10px 0 0;
+      max-width: 760px;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.7;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border: 1px solid #b9c8cc;
+      border-radius: 999px;
+      color: #23434a;
+      background: rgba(255,255,255,0.68);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(330px, 0.62fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .panel {
+      background: rgba(255,255,255,0.88);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .panel-inner { padding: 18px; }
+
+    .inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    label {
+      display: grid;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    input[type="text"] {
+      width: 100%;
+      border: 1px solid #bec8d4;
+      border-radius: 6px;
+      padding: 11px 12px;
+      color: var(--ink);
+      background: #fff;
+      font-size: 16px;
+      outline: none;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--teal);
+      box-shadow: 0 0 0 3px rgba(8,127,140,0.13);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      align-items: center;
+      margin: 12px 0 16px;
+    }
+
+    button, select {
+      border: 1px solid #b8c4d2;
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      min-height: 38px;
+    }
+
+    button {
+      padding: 0 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 650;
+    }
+
+    button.primary {
+      background: #183b56;
+      border-color: #183b56;
+      color: #fff;
+    }
+
+    button.accent {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: #fff;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    select {
+      padding: 0 10px;
+      min-width: 180px;
+    }
+
+    .speed {
+      display: inline-grid;
+      grid-template-columns: auto 115px;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+      margin-left: auto;
+    }
+
+    input[type="range"] { width: 115px; }
+
+    .stage {
+      overflow-x: auto;
+      border: 1px solid #cfd8e4;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      padding: 16px 14px 18px;
+    }
+
+    .rail {
+      display: grid;
+      gap: 6px;
+      min-width: max-content;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 54px repeat(var(--cols), var(--cell));
+      gap: 5px;
+      align-items: center;
+    }
+
+    .row-label {
+      color: var(--muted);
+      font-size: 13px;
+      text-align: right;
+      padding-right: 6px;
+      white-space: nowrap;
+    }
+
+    .cell {
+      width: var(--cell);
+      height: var(--cell);
+      display: grid;
+      place-items: center;
+      border: 1px solid #c8d2df;
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+      font-weight: 760;
+      font-size: clamp(15px, 2vw, 20px);
+      position: relative;
+    }
+
+    .index-cell {
+      height: 22px;
+      border: 0;
+      background: transparent;
+      color: #7a8492;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .pattern-cell {
+      background: #f7fbfb;
+    }
+
+    .cell.compare {
+      border-color: var(--amber);
+      background: var(--amber-soft);
+      box-shadow: inset 0 0 0 2px rgba(181,107,0,0.12);
+    }
+
+    .cell.match {
+      border-color: var(--green);
+      background: var(--green-soft);
+    }
+
+    .cell.mismatch {
+      border-color: var(--red);
+      background: var(--red-soft);
+    }
+
+    .cell.fallback {
+      border-color: var(--blue);
+      background: var(--blue-soft);
+    }
+
+    .pointer-row {
+      height: 34px;
+      display: grid;
+      grid-template-columns: 54px repeat(var(--cols), var(--cell));
+      gap: 5px;
+      align-items: start;
+    }
+
+    .pointer {
+      color: #fff;
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 12px;
+      font-weight: 800;
+      justify-self: center;
+      min-width: 30px;
+      text-align: center;
+    }
+
+    .pointer.i { background: var(--amber); }
+    .pointer.j { background: var(--teal); }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .metric {
+      border: 1px solid #d6dde8;
+      border-radius: 8px;
+      background: #fff;
+      padding: 11px 12px;
+      min-height: 72px;
+    }
+
+    .metric small {
+      display: block;
+      color: var(--muted);
+      margin-bottom: 7px;
+    }
+
+    .metric strong {
+      font-size: 24px;
+      line-height: 1;
+    }
+
+    .event {
+      margin-top: 12px;
+      border-left: 4px solid var(--teal);
+      background: var(--teal-soft);
+      padding: 12px 14px;
+      border-radius: 0 8px 8px 0;
+      line-height: 1.7;
+      min-height: 74px;
+    }
+
+    .event b { color: #0f5962; }
+
+    .next-wrap {
+      overflow-x: auto;
+      margin-top: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 460px;
+      background: #fff;
+      border: 1px solid #d4dce6;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    th, td {
+      border-bottom: 1px solid #e4e9f0;
+      border-right: 1px solid #edf1f5;
+      padding: 8px 9px;
+      text-align: center;
+      font-size: 14px;
+    }
+
+    th {
+      background: #f3f6f9;
+      color: #445066;
+      font-weight: 750;
+    }
+
+    td.active {
+      background: var(--amber-soft);
+      color: #7b4700;
+      font-weight: 850;
+    }
+
+    td.jump {
+      background: var(--blue-soft);
+      color: #1c4c91;
+      font-weight: 850;
+    }
+
+    .explain {
+      display: grid;
+      gap: 12px;
+      line-height: 1.72;
+      color: #283242;
+    }
+
+    .explain h2, .explain h3 {
+      margin: 0;
+      color: var(--ink);
+    }
+
+    .explain h2 {
+      font-size: 22px;
+    }
+
+    .explain h3 {
+      font-size: 17px;
+      margin-top: 8px;
+    }
+
+    .formula {
+      background: #f7f4ed;
+      border: 1px solid #e4d8bd;
+      border-radius: 8px;
+      padding: 12px;
+      font-family: Consolas, "Courier New", monospace;
+      color: #49351a;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .note-list {
+      margin: 0;
+      padding-left: 20px;
+    }
+
+    .note-list li { margin: 6px 0; }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid #d8dee8;
+      background: #fff;
+      border-radius: 999px;
+      padding: 5px 9px;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    .dot.green { background: var(--green-soft); border: 1px solid var(--green); }
+    .dot.red { background: var(--red-soft); border: 1px solid var(--red); }
+    .dot.amber { background: var(--amber-soft); border: 1px solid var(--amber); }
+    .dot.blue { background: var(--blue-soft); border: 1px solid var(--blue); }
+
+    .practice {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .practice-item {
+      border: 1px solid #d6dde8;
+      border-radius: 8px;
+      background: #fff;
+      padding: 12px;
+      line-height: 1.65;
+    }
+
+    .practice-item strong {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--slate);
+    }
+
+    @media (max-width: 920px) {
+      header, .layout, .inputs, .status-grid, .practice {
+        grid-template-columns: 1fr;
+      }
+
+      .speed {
+        margin-left: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div>
+        <h1>KMP 算法动态可视化</h1>
+        <p class="subtitle">目标：看懂为什么 KMP 在失配时不让主串指针 i 回退，而是用模式串自己的 next[j] 把 j 调到新的比较位置。</p>
+      </div>
+      <div class="badge">课件口径：1 起始 next 数组</div>
+    </header>
+
+    <section class="layout">
+      <div class="panel">
+        <div class="panel-inner">
+          <div class="inputs">
+            <label>
+              主串 S
+              <input id="textInput" type="text" value="ababcabcacbab" spellcheck="false" />
+            </label>
+            <label>
+              模式串 T
+              <input id="patternInput" type="text" value="abcac" spellcheck="false" />
+            </label>
+          </div>
+
+          <div class="toolbar">
+            <button class="primary" id="resetBtn">重置</button>
+            <button class="accent" id="stepBtn">单步</button>
+            <button id="playBtn">播放</button>
+            <button id="bfBtn">看 BF 对比</button>
+            <select id="exampleSelect" title="选择示例">
+              <option value="ababcabcacbab|abcac">课件示例：abcac</option>
+              <option value="abcabcabcg|abcabcg">近年题风格：abcabcg</option>
+              <option value="LIUYULIUWENYULIUYULIUWENYU|LIUYULIUWENYU">03 级例题模式串</option>
+              <option value="aaaaaaaaab|aaaab">极端重复：aaaab</option>
+            </select>
+            <label class="speed">
+              速度
+              <input id="speedRange" type="range" min="250" max="1300" step="50" value="700" />
+            </label>
+          </div>
+
+          <div class="stage">
+            <div id="rail" class="rail"></div>
+          </div>
+
+          <div class="legend">
+            <span class="chip"><span class="dot amber"></span>正在比较</span>
+            <span class="chip"><span class="dot green"></span>匹配</span>
+            <span class="chip"><span class="dot red"></span>失配</span>
+            <span class="chip"><span class="dot blue"></span>next 跳转位置</span>
+          </div>
+
+          <div class="status-grid">
+            <div class="metric"><small>当前 i</small><strong id="iMetric">1</strong></div>
+            <div class="metric"><small>当前 j</small><strong id="jMetric">1</strong></div>
+            <div class="metric"><small>比较次数</small><strong id="cmpMetric">0</strong></div>
+            <div class="metric"><small>返回位置</small><strong id="ansMetric">-</strong></div>
+          </div>
+
+          <div id="eventBox" class="event"></div>
+
+          <div class="next-wrap">
+            <table id="nextTable"></table>
+          </div>
+        </div>
+      </div>
+
+      <aside class="panel">
+        <div class="panel-inner explain">
+          <h2>一眼看懂 KMP</h2>
+          <p>普通 BF 算法失配后，会把主串比较位置退回到下一个起点重新试；KMP 不这样做。KMP 认为：前面已经匹配过的字符不是白比较的，失配时只需要移动模式串。</p>
+
+          <h3>核心规则</h3>
+          <div class="formula">若 S[i] 与 T[j] 失配：i 不变，j = next[j]</div>
+          <p>也就是说，主串当前字符还没有被“解决”，不能丢；模式串根据自己的前后缀规律，跳到一个合理的位置继续比较。</p>
+
+          <h3>next[j] 的物理意义</h3>
+          <p>当 T[j] 失配时，T[1..j-1] 已经和主串某一段匹配成功。此时 next[j] 告诉我们：模式串下一次应该拿第几个字符继续和 S[i] 比。</p>
+
+          <div class="formula">next[j] = max { k | 1 &lt; k &lt; j 且 T[1..k-1] = T[j-k+1..j-1] }</div>
+
+          <ul class="note-list">
+            <li><b>next[1]=0</b>：第一个字符就失配，模式串没有任何可保留信息。</li>
+            <li><b>next[j]=1</b>：前面虽然匹配过，但没有相同前后缀，只能从 T[1] 重新比。</li>
+            <li><b>next[j] 越大</b>：说明模式串内部重复越多，失配后能保留的匹配信息越多。</li>
+          </ul>
+
+          <h3>考试答题抓手</h3>
+          <ul class="note-list">
+            <li>先写模式串下标，从 1 开始。</li>
+            <li>对每个失配位置 j，只看 T[1..j-1] 的最长相同真前缀和真后缀。</li>
+            <li>匹配过程题要写清楚：匹配则 i、j 同时后移；失配则 i 不动，j 跳 next[j]。</li>
+            <li>复杂度：求 next 是 O(m)，匹配是 O(n)，总复杂度 O(n+m)。</li>
+          </ul>
+        </div>
+      </aside>
+    </section>
+
+    <section class="practice">
+      <div class="practice-item">
+        <strong>例 1：T = abaabcac</strong>
+        课件 next：0 1 1 2 2 3 1 2。注意 j=6 前面是 abaab，最长相同前后缀是 ab，所以 next[6]=3。
+      </div>
+      <div class="practice-item">
+        <strong>例 2：T = LIUYULIUWENYU</strong>
+        总复习例题 next：0 1 1 1 1 1 2 3 4 1 1 1 1。能考“next 大小与比较次数/滑动距离关系”。
+      </div>
+      <div class="practice-item">
+        <strong>例 3：主串 abcabcabcg，模式 abcabcg</strong>
+        先连续匹配到后面失配，再利用 abc 的前后缀关系跳转；这是 KMP 比 BF 少回溯的典型场景。
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const textInput = document.getElementById("textInput");
+    const patternInput = document.getElementById("patternInput");
+    const resetBtn = document.getElementById("resetBtn");
+    const stepBtn = document.getElementById("stepBtn");
+    const playBtn = document.getElementById("playBtn");
+    const bfBtn = document.getElementById("bfBtn");
+    const exampleSelect = document.getElementById("exampleSelect");
+    const speedRange = document.getElementById("speedRange");
+    const rail = document.getElementById("rail");
+    const nextTable = document.getElementById("nextTable");
+    const eventBox = document.getElementById("eventBox");
+    const iMetric = document.getElementById("iMetric");
+    const jMetric = document.getElementById("jMetric");
+    const cmpMetric = document.getElementById("cmpMetric");
+    const ansMetric = document.getElementById("ansMetric");
+
+    let state = null;
+    let timer = null;
+
+    function chars(s) {
+      return Array.from(s.replace(/\s+/g, ""));
+    }
+
+    function buildNext(patternChars) {
+      const m = patternChars.length;
+      const t = ["", ...patternChars];
+      const next = Array(m + 1).fill(0);
+      if (m === 0) return next;
+      let i = 1;
+      let j = 0;
+      next[1] = 0;
+      while (i < m) {
+        if (j === 0 || t[i] === t[j]) {
+          i += 1;
+          j += 1;
+          next[i] = j;
+        } else {
+          j = next[j];
+        }
+      }
+      return next;
+    }
+
+    function makeEvents(textChars, patternChars, next) {
+      const n = textChars.length;
+      const m = patternChars.length;
+      const s = ["", ...textChars];
+      const t = ["", ...patternChars];
+      const events = [];
+      let i = 1;
+      let j = 1;
+      let comparisons = 0;
+
+      events.push({
+        kind: "start", i, j, comparisons, answer: null,
+        message: "从 S[1] 和 T[1] 开始比较。"
+      });
+
+      while (i <= n && j <= m) {
+        if (j === 0) {
+          events.push({
+            kind: "j0", i, j, comparisons, answer: null,
+            message: "j=0 表示模式串第一个字符也无法保留，本步不比较字符，执行 i++、j++。"
+          });
+          i += 1;
+          j += 1;
+          continue;
+        }
+
+        comparisons += 1;
+        if (s[i] === t[j]) {
+          events.push({
+            kind: "match", i, j, comparisons, answer: null,
+            sChar: s[i], tChar: t[j],
+            message: `S[${i}]='${s[i]}' 与 T[${j}]='${t[j]}' 匹配，下一步 i++、j++。`
+          });
+          i += 1;
+          j += 1;
+        } else {
+          const oldJ = j;
+          const newJ = next[j];
+          events.push({
+            kind: "mismatch", i, j, oldJ, newJ, comparisons, answer: null,
+            sChar: s[i], tChar: t[j],
+            message: `S[${i}]='${s[i]}' 与 T[${j}]='${t[j]}' 失配。主串 i 不回退，令 j=next[${j}]=${newJ}。`
+          });
+          j = newJ;
+        }
+      }
+
+      if (j > m) {
+        const answer = i - m;
+        events.push({
+          kind: "success", i, j, comparisons, answer,
+          message: `模式串全部匹配，返回位置 ${answer}。`
+        });
+      } else {
+        events.push({
+          kind: "fail", i, j, comparisons, answer: 0,
+          message: "主串已经扫描完，未找到完整匹配，返回 0。"
+        });
+      }
+      return events;
+    }
+
+    function makeBfEvents(textChars, patternChars) {
+      const n = textChars.length;
+      const m = patternChars.length;
+      const s = ["", ...textChars];
+      const t = ["", ...patternChars];
+      const events = [];
+      let comparisons = 0;
+
+      events.push({
+        kind: "start", i: 1, j: 1, comparisons, answer: null,
+        message: "BF 对比模式：失配后主串会回到下一个起点重新比较。"
+      });
+
+      for (let start = 1; start <= n - m + 1; start++) {
+        let j = 1;
+        while (j <= m) {
+          const i = start + j - 1;
+          comparisons += 1;
+          if (s[i] === t[j]) {
+            events.push({
+              kind: "match", i, j, comparisons, answer: null,
+              sChar: s[i], tChar: t[j],
+              message: `BF：S[${i}] 与 T[${j}] 匹配，继续比较下一个字符。`
+            });
+            j += 1;
+          } else {
+            events.push({
+              kind: "mismatch", i, j, oldJ: j, newJ: 1, comparisons, answer: null, bfStart: start,
+              sChar: s[i], tChar: t[j],
+              message: `BF：在起点 ${start} 失配，下一轮回到起点 ${start + 1}，主串指针发生回溯。`
+            });
+            break;
+          }
+        }
+        if (j > m) {
+          events.push({
+            kind: "success", i: start + m, j, comparisons, answer: start,
+            message: `BF 找到匹配，返回位置 ${start}。比较次数为 ${comparisons}。`
+          });
+          return events;
+        }
+      }
+
+      events.push({
+        kind: "fail", i: n + 1, j: 1, comparisons, answer: 0,
+        message: `BF 未找到完整匹配，返回 0。比较次数为 ${comparisons}。`
+      });
+      return events;
+    }
+
+    function reset(useBf = false) {
+      stop();
+      const textChars = chars(textInput.value);
+      const patternChars = chars(patternInput.value);
+      if (textChars.length === 0 || patternChars.length === 0) {
+        eventBox.innerHTML = "<b>请输入主串和模式串。</b>";
+        rail.innerHTML = "";
+        nextTable.innerHTML = "";
+        return;
+      }
+      const next = buildNext(patternChars);
+      const events = useBf ? makeBfEvents(textChars, patternChars) : makeEvents(textChars, patternChars, next);
+      state = {
+        textChars,
+        patternChars,
+        next,
+        events,
+        index: 0,
+        useBf
+      };
+      render();
+    }
+
+    function cell(content, className = "") {
+      return `<div class="cell ${className}">${content ?? ""}</div>`;
+    }
+
+    function render() {
+      if (!state) return;
+      const event = state.events[state.index];
+      const cols = Math.max(state.textChars.length, 1);
+      rail.style.setProperty("--cols", cols);
+
+      const sRow = state.textChars.map((ch, idx) => {
+        const pos = idx + 1;
+        let cls = "";
+        if (event.i === pos && event.j > 0 && event.kind !== "j0") {
+          cls = event.kind === "match" ? "match" : event.kind === "mismatch" ? "mismatch" : "compare";
+        }
+        return cell(ch, cls);
+      }).join("");
+
+      const indexRow = state.textChars.map((_, idx) => `<div class="cell index-cell">${idx + 1}</div>`).join("");
+
+      const patternSlots = Array(cols).fill("").map(() => `<div></div>`);
+      const left = Math.max(0, (event.j === 0 ? event.i - 1 : event.i - event.j));
+      state.patternChars.forEach((ch, idx) => {
+        const col = left + idx;
+        if (col >= 0 && col < cols) {
+          const patternPos = idx + 1;
+          let cls = "pattern-cell";
+          if (patternPos === event.j && event.kind !== "j0") {
+            cls += event.kind === "match" ? " match" : event.kind === "mismatch" ? " mismatch" : " compare";
+          }
+          if (event.kind === "mismatch" && patternPos === event.newJ && event.newJ > 0) {
+            cls += " fallback";
+          }
+          patternSlots[col] = cell(ch, cls);
+        }
+      });
+
+      const pointerSlots = Array(cols).fill("").map(() => "<div></div>");
+      if (event.i >= 1 && event.i <= cols) pointerSlots[event.i - 1] = `<div class="pointer i">i</div>`;
+      const jCol = event.j > 0 ? left + event.j - 1 : left;
+      if (jCol >= 0 && jCol < cols) {
+        const existing = pointerSlots[jCol] === "<div></div>" ? "" : pointerSlots[jCol];
+        pointerSlots[jCol] = `${existing}<div class="pointer j">j</div>`;
+      }
+
+      rail.innerHTML = `
+        <div class="row"><div class="row-label">下标</div>${indexRow}</div>
+        <div class="pointer-row"><div></div>${pointerSlots.join("")}</div>
+        <div class="row"><div class="row-label">S</div>${sRow}</div>
+        <div class="row"><div class="row-label">T</div>${patternSlots.join("")}</div>
+      `;
+
+      iMetric.textContent = event.i ?? "-";
+      jMetric.textContent = event.j ?? "-";
+      cmpMetric.textContent = event.comparisons ?? 0;
+      ansMetric.textContent = event.answer == null ? "-" : event.answer;
+
+      const mode = state.useBf ? "BF 对比" : "KMP";
+      eventBox.innerHTML = `<b>${mode} 第 ${state.index + 1} / ${state.events.length} 步：</b>${event.message}`;
+      renderNextTable(event);
+      stepBtn.disabled = state.index >= state.events.length - 1;
+      playBtn.disabled = state.index >= state.events.length - 1;
+    }
+
+    function renderNextTable(event) {
+      const p = state.patternChars;
+      const n = state.next;
+      const head = p.map((_, i) => `<th>${i + 1}</th>`).join("");
+      const charsRow = p.map((ch, i) => `<td class="${event.j === i + 1 ? "active" : ""}">${ch}</td>`).join("");
+      const nextRow = p.map((_, i) => {
+        const pos = i + 1;
+        const cls = event.kind === "mismatch" && event.oldJ === pos ? "active" :
+          event.kind === "mismatch" && event.newJ === pos ? "jump" : "";
+        return `<td class="${cls}">${n[pos]}</td>`;
+      }).join("");
+      nextTable.innerHTML = `
+        <tr><th>j</th>${head}</tr>
+        <tr><th>T[j]</th>${charsRow}</tr>
+        <tr><th>next[j]</th>${nextRow}</tr>
+      `;
+    }
+
+    function step() {
+      if (!state) reset(false);
+      if (state.index < state.events.length - 1) {
+        state.index += 1;
+        render();
+      } else {
+        stop();
+      }
+    }
+
+    function play() {
+      if (!state) reset(false);
+      if (timer) {
+        stop();
+        return;
+      }
+      playBtn.textContent = "暂停";
+      timer = setInterval(() => {
+        if (!state || state.index >= state.events.length - 1) {
+          stop();
+          return;
+        }
+        step();
+      }, Number(speedRange.value));
+    }
+
+    function stop() {
+      if (timer) clearInterval(timer);
+      timer = null;
+      playBtn.textContent = "播放";
+    }
+
+    resetBtn.addEventListener("click", () => reset(false));
+    stepBtn.addEventListener("click", step);
+    playBtn.addEventListener("click", play);
+    bfBtn.addEventListener("click", () => reset(true));
+    textInput.addEventListener("change", () => reset(false));
+    patternInput.addEventListener("change", () => reset(false));
+    speedRange.addEventListener("input", () => {
+      if (timer) {
+        stop();
+        play();
+      }
+    });
+    exampleSelect.addEventListener("change", () => {
+      const [s, t] = exampleSelect.value.split("|");
+      textInput.value = s;
+      patternInput.value = t;
+      reset(false);
+    });
+
+    reset(false);
+  </script>
+</body>
+</html>

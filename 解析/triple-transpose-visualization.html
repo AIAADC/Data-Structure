@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>稀疏矩阵三元组表转置可视化</title>
+  <style>
+    :root {
+      --bg: #f6f1e7;
+      --paper: #fffaf2;
+      --line: #d8c8b5;
+      --ink: #231d18;
+      --muted: #6d655d;
+      --blue: #2563eb;
+      --green: #15803d;
+      --red: #dc2626;
+      --amber: #b45309;
+      --violet: #7c3aed;
+      --soft-blue: #dbeafe;
+      --soft-green: #dcfce7;
+      --soft-red: #fee2e2;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+    }
+
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 26px;
+    }
+
+    h1 {
+      margin: 0 0 16px;
+      font-size: 32px;
+      font-weight: 800;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    button {
+      height: 42px;
+      border: 0;
+      border-radius: 6px;
+      background: var(--ink);
+      color: white;
+      padding: 0 16px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #766a5d;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 14px 16px;
+      min-height: 96px;
+    }
+
+    .card b {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .card span {
+      font-size: 28px;
+      font-weight: 800;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 18px;
+    }
+
+    .explain {
+      border-left: 5px solid var(--blue);
+      background: white;
+      border-radius: 6px;
+      padding: 14px 16px;
+      font-size: 18px;
+      line-height: 1.7;
+      min-height: 170px;
+      margin-bottom: 16px;
+    }
+
+    .tables {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 22px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: white;
+      table-layout: fixed;
+    }
+
+    th, td {
+      border: 1px solid var(--line);
+      text-align: center;
+      padding: 8px 6px;
+      font-size: 17px;
+      transition: .2s ease;
+    }
+
+    th {
+      background: #efe4d6;
+      font-weight: 800;
+    }
+
+    td.idx {
+      width: 52px;
+      background: #faf3ea;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    tr.active-left td {
+      background: var(--soft-blue);
+      border-color: #93c5fd;
+    }
+
+    tr.active-right td {
+      background: var(--soft-green);
+      border-color: #86efac;
+    }
+
+    tr.pending-right td {
+      background: #fff7db;
+      color: #7c5a10;
+    }
+
+    .formula {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: white;
+      padding: 16px;
+      line-height: 1.8;
+      font-size: 19px;
+      margin-bottom: 16px;
+    }
+
+    .history {
+      max-height: 330px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      background: white;
+      border-radius: 6px;
+      padding: 12px;
+      font-family: Consolas, monospace;
+      font-size: 14px;
+      line-height: 1.65;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+      font-size: 15px;
+      color: var(--muted);
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .box {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+    }
+
+    .b1 { background: var(--soft-blue); }
+    .b2 { background: var(--soft-green); }
+    .b3 { background: #fff7db; }
+
+    .matrix {
+      font-size: 18px;
+      line-height: 1.9;
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px 16px;
+      white-space: pre;
+      overflow: auto;
+    }
+
+    @media (max-width: 960px) {
+      main {
+        padding: 18px;
+      }
+
+      .summary,
+      .layout,
+      .tables {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>稀疏矩阵三元组表转置：动态演示</h1>
+
+    <div class="toolbar">
+      <button id="resetBtn">重置</button>
+      <button id="nextBtn">下一步</button>
+      <button id="autoBtn" class="secondary">自动播放</button>
+    </div>
+
+    <div class="summary">
+      <div class="card">
+        <b>当前步骤</b>
+        <span id="stepNow">初始化</span>
+      </div>
+      <div class="card">
+        <b>正在处理的原三元组</b>
+        <span id="leftNow">-</span>
+      </div>
+      <div class="card">
+        <b>转置后目标三元组</b>
+        <span id="rightNow">-</span>
+      </div>
+      <div class="card">
+        <b>放入 mb 的位置</b>
+        <span id="targetPos">-</span>
+      </div>
+    </div>
+
+    <div class="layout">
+      <section class="panel">
+        <div id="explain" class="explain"></div>
+
+        <div class="legend">
+          <span class="tag"><span class="box b1"></span>当前处理的 ma 行</span>
+          <span class="tag"><span class="box b2"></span>已经放好的 mb 行</span>
+          <span class="tag"><span class="box b3"></span>当前即将写入的位置</span>
+        </div>
+
+        <div class="tables">
+          <div>
+            <h2>原表 ma</h2>
+            <table id="leftTable"></table>
+          </div>
+          <div>
+            <h2>转置表 mb</h2>
+            <table id="rightTable"></table>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="formula">
+          原理只有两步：<br>
+          1. 每个非零元素都做坐标交换：\((i, j, v) \rightarrow (j, i, v)\)<br>
+          2. 新表必须按“新矩阵的行优先”重新排序。<br>
+          换句话说：转置后的第 \(k\) 行，其实来自原矩阵的第 \(k\) 列。
+        </div>
+
+        <div class="matrix" id="matrixView"></div>
+
+        <div id="history" class="history"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const ma = [
+      [6, 7, 8],
+      [1, 2, 12],
+      [1, 3, 9],
+      [3, 1, -3],
+      [3, 6, 14],
+      [4, 3, 24],
+      [5, 2, 18],
+      [6, 1, 15],
+      [6, 4, -7]
+    ];
+
+    const matrixText =
+`M =
+[  0  12   9   0   0   0   0 ]
+[  0   0   0   0   0   0   0 ]
+[ -3   0   0   0   0  14   0 ]
+[  0   0  24   0   0   0   0 ]
+[  0  18   0   0   0   0   0 ]
+[ 15   0   0  -7   0   0   0 ]`;
+
+    const resetBtn = document.getElementById("resetBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const autoBtn = document.getElementById("autoBtn");
+    const stepNow = document.getElementById("stepNow");
+    const leftNow = document.getElementById("leftNow");
+    const rightNow = document.getElementById("rightNow");
+    const targetPos = document.getElementById("targetPos");
+    const explain = document.getElementById("explain");
+    const leftTable = document.getElementById("leftTable");
+    const rightTable = document.getElementById("rightTable");
+    const history = document.getElementById("history");
+    const matrixView = document.getElementById("matrixView");
+
+    let timer = null;
+    let state;
+
+    function initState() {
+      state = {
+        step: 0,
+        phase: "header",
+        column: 1,
+        scanIndex: 1,
+        activeLeft: -1,
+        activeRight: -1,
+        pendingRight: -1,
+        history: [],
+        mb: Array.from({ length: ma.length }, () => ["", "", ""])
+      };
+      state.mb[0] = [ma[0][1], ma[0][0], ma[0][2]];
+      matrixView.textContent = matrixText;
+      render("初始化：先处理表头。原矩阵是 6×7，转置后就变成 7×6，非零元个数仍然是 8。");
+    }
+
+    function buildHeader(table, isRight) {
+      const tr = document.createElement("tr");
+      ["序号", "i", "j", "v"].forEach(text => {
+        const th = document.createElement("th");
+        th.textContent = text;
+        tr.appendChild(th);
+      });
+      table.appendChild(tr);
+
+      const source = isRight ? state.mb : ma;
+      source.forEach((row, idx) => {
+        const rowEl = document.createElement("tr");
+        if (!isRight && idx === state.activeLeft) rowEl.className = "active-left";
+        if (isRight && idx === state.activeRight) rowEl.className = "active-right";
+        if (isRight && idx === state.pendingRight) rowEl.className = "pending-right";
+
+        const idxTd = document.createElement("td");
+        idxTd.className = "idx";
+        idxTd.textContent = idx;
+        rowEl.appendChild(idxTd);
+
+        row.forEach(value => {
+          const td = document.createElement("td");
+          td.textContent = value === "" ? "" : value;
+          rowEl.appendChild(td);
+        });
+        table.appendChild(rowEl);
+      });
+    }
+
+    function render(message) {
+      leftTable.innerHTML = "";
+      rightTable.innerHTML = "";
+      buildHeader(leftTable, false);
+      buildHeader(rightTable, true);
+      explain.innerHTML = message;
+      history.innerHTML = state.history.map((item, idx) => `${idx + 1}. ${item}`).join("<br>");
+      nextBtn.disabled = state.phase === "done";
+    }
+
+    function nextStep() {
+      if (state.phase === "done") return;
+
+      if (state.phase === "header") {
+        state.step = 1;
+        stepNow.textContent = "表头转置";
+        leftNow.textContent = "(6,7,8)";
+        rightNow.textContent = "(7,6,8)";
+        targetPos.textContent = "mb[0]";
+        state.activeLeft = 0;
+        state.activeRight = 0;
+        state.history.push("表头从 (6,7,8) 变成 (7,6,8)，表示矩阵规模从 6×7 变成 7×6，非零元个数还是 8。");
+        state.phase = "scan";
+        render("表头单独处理：<br>原表第 0 行是 \\((6,7,8)\\)，表示“6 行、7 列、8 个非零元”。<br>转置后只交换行列数，所以得到 \\((7,6,8)\\)。");
+        return;
+      }
+
+      const totalColumns = ma[0][1];
+      while (state.column <= totalColumns) {
+        while (state.scanIndex < ma.length) {
+          const idx = state.scanIndex;
+          const [i, j, v] = ma[idx];
+          state.activeLeft = idx;
+
+          if (j === state.column) {
+            const target = findNextEmptyRightRow();
+            state.mb[target] = [j, i, v];
+            state.activeRight = target;
+            state.pendingRight = target;
+            state.step += 1;
+            stepNow.textContent = `第 ${state.step} 次搬运`;
+            leftNow.textContent = `(${i},${j},${v})`;
+            rightNow.textContent = `(${j},${i},${v})`;
+            targetPos.textContent = `mb[${target}]`;
+            state.history.push(`扫描到 ma[${idx}] = (${i},${j},${v})。因为它在原矩阵第 ${state.column} 列，所以转置后应该进入 mb 的第 ${state.column} 行区域，写成 (${j},${i},${v})。`);
+            state.scanIndex += 1;
+            render(`当前按“原矩阵第 ${state.column} 列”来收集元素。<br>扫描到 \\((${i},${j},${v})\\) 时，因为它的列号正好是 ${state.column}，所以转置后变成 \\((${j},${i},${v})\\)，并放入 mb[${target}]。<br>这说明：转置后的第 ${state.column} 行，来自原矩阵的第 ${state.column} 列。`);
+            return;
+          }
+
+          state.scanIndex += 1;
+        }
+
+        state.column += 1;
+        state.scanIndex = 1;
+      }
+
+      state.phase = "done";
+      state.activeLeft = -1;
+      state.pendingRight = -1;
+      state.activeRight = -1;
+      stepNow.textContent = "完成";
+      leftNow.textContent = "-";
+      rightNow.textContent = "-";
+      targetPos.textContent = "-";
+      state.history.push("扫描完原矩阵的全部列后，mb 就构造完成了。你会发现，mb 的顺序不是简单逐项交换，而是先按原列号分组，再在每组内保持原来的行顺序。");
+      render("转置完成。<br>这张图最重要的意思就是：<br>1. 每个三元组都做 \\((i,j,v)\\rightarrow(j,i,v)\\)<br>2. 但写入 mb 时，必须按新的行优先顺序重排，所以要“按原矩阵列号分组”去收集。");
+    }
+
+    function findNextEmptyRightRow() {
+      for (let i = 1; i < state.mb.length; i += 1) {
+        if (state.mb[i][0] === "") return i;
+      }
+      return state.mb.length - 1;
+    }
+
+    function stopAuto() {
+      if (timer) clearInterval(timer);
+      timer = null;
+      autoBtn.textContent = "自动播放";
+    }
+
+    resetBtn.addEventListener("click", () => {
+      stopAuto();
+      initState();
+    });
+
+    nextBtn.addEventListener("click", nextStep);
+
+    autoBtn.addEventListener("click", () => {
+      if (timer) {
+        stopAuto();
+      } else {
+        autoBtn.textContent = "暂停";
+        timer = setInterval(() => {
+          if (state.phase === "done") {
+            stopAuto();
+          } else {
+            nextStep();
+          }
+        }, 1100);
+      }
+    });
+
+    initState();
+  </script>
+</body>
+</html>

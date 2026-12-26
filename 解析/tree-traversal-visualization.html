@@ -1,0 +1,829 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>二叉树三种遍历可视化</title>
+  <style>
+    :root {
+      --bg: #f4efe8;
+      --paper: #fffaf4;
+      --line: #d9cbbb;
+      --ink: #201b16;
+      --muted: #6e655c;
+      --teal: #0f766e;
+      --teal-soft: #ccfbf1;
+      --red: #dc2626;
+      --red-soft: #fee2e2;
+      --amber: #d97706;
+      --amber-soft: #fef3c7;
+      --blue: #2563eb;
+      --blue-soft: #dbeafe;
+      --green: #15803d;
+      --green-soft: #dcfce7;
+      --violet: #7c3aed;
+      --violet-soft: #ede9fe;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at top left, #fff7ed 0, transparent 32%),
+        radial-gradient(circle at bottom right, #e0f2fe 0, transparent 28%),
+        var(--bg);
+      color: var(--ink);
+      font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+    }
+
+    main {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    h1 {
+      margin: 0 0 14px;
+      font-size: 32px;
+      font-weight: 800;
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: 220px auto auto auto auto;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    select,
+    button {
+      height: 44px;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+
+    select {
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 0 12px;
+    }
+
+    button {
+      border: 0;
+      background: var(--ink);
+      color: #fff;
+      padding: 0 16px;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #74695f;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: rgba(255, 250, 244, .94);
+      padding: 14px 16px;
+      min-height: 94px;
+      backdrop-filter: blur(3px);
+    }
+
+    .card b {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .card span {
+      font-size: 24px;
+      font-weight: 800;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: rgba(255, 250, 244, .96);
+      padding: 18px;
+    }
+
+    .explain {
+      border-left: 5px solid var(--blue);
+      background: #fff;
+      border-radius: 8px;
+      padding: 14px 16px;
+      line-height: 1.75;
+      font-size: 18px;
+      min-height: 168px;
+      margin-bottom: 16px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .box {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+    }
+
+    .b-current { background: var(--amber-soft); }
+    .b-stack { background: var(--violet-soft); }
+    .b-visited { background: var(--green-soft); }
+    .b-edge { background: var(--blue-soft); }
+
+    .tree-wrap {
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, #fff 0%, #fffbf7 100%);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 16px;
+    }
+
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .node-circle {
+      fill: #fff;
+      stroke: #8f8476;
+      stroke-width: 2.5;
+      transition: .2s ease;
+    }
+
+    .node-label {
+      font-size: 22px;
+      font-weight: 800;
+      text-anchor: middle;
+      dominant-baseline: middle;
+      fill: var(--ink);
+      user-select: none;
+    }
+
+    .edge {
+      stroke: #af9f8f;
+      stroke-width: 3;
+      stroke-linecap: round;
+      transition: .2s ease;
+    }
+
+    .node.group-current .node-circle {
+      fill: var(--amber-soft);
+      stroke: var(--amber);
+      stroke-width: 4;
+    }
+
+    .node.group-stack .node-circle {
+      fill: var(--violet-soft);
+      stroke: var(--violet);
+    }
+
+    .node.group-visited .node-circle {
+      fill: var(--green-soft);
+      stroke: var(--green);
+    }
+
+    .edge.active {
+      stroke: var(--blue);
+      stroke-width: 4;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 22px;
+    }
+
+    .output {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      min-height: 76px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 10px;
+    }
+
+    .pill {
+      min-width: 46px;
+      height: 46px;
+      padding: 0 12px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      background: var(--green-soft);
+      color: var(--green);
+      font-weight: 800;
+      font-size: 20px;
+      border: 1px solid #86efac;
+    }
+
+    .stack {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      min-height: 76px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 10px;
+    }
+
+    .stack-item {
+      min-width: 54px;
+      height: 46px;
+      padding: 0 12px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      background: var(--violet-soft);
+      color: var(--violet);
+      border: 1px solid #c4b5fd;
+      font-weight: 800;
+      font-size: 18px;
+    }
+
+    .code {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+      padding: 12px 0;
+      margin-bottom: 16px;
+      overflow: auto;
+    }
+
+    .code-line {
+      display: grid;
+      grid-template-columns: 44px 1fr;
+      gap: 12px;
+      padding: 4px 16px;
+      white-space: pre;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 15px;
+      line-height: 1.65;
+    }
+
+    .code-line.active {
+      background: var(--amber-soft);
+    }
+
+    .line-no {
+      color: var(--muted);
+      text-align: right;
+      user-select: none;
+    }
+
+    .history {
+      max-height: 280px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+      padding: 12px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    @media (max-width: 1080px) {
+      main {
+        padding: 16px;
+      }
+
+      .toolbar,
+      .summary,
+      .layout,
+      .two-col {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>二叉树三种遍历：动态可视化</h1>
+
+    <div class="toolbar">
+      <select id="modeSelect" aria-label="遍历方式">
+        <option value="pre">先序遍历 DLR</option>
+        <option value="in">中序遍历 LDR</option>
+        <option value="post">后序遍历 LRD</option>
+      </select>
+      <button id="buildBtn">生成过程</button>
+      <button id="prevBtn" class="secondary">上一步</button>
+      <button id="nextBtn">下一步</button>
+      <button id="autoBtn" class="secondary">自动播放</button>
+    </div>
+
+    <div class="summary">
+      <div class="card">
+        <b>当前遍历</b>
+        <span id="modeText">先序 DLR</span>
+      </div>
+      <div class="card">
+        <b>当前结点</b>
+        <span id="currentText">-</span>
+      </div>
+      <div class="card">
+        <b>当前动作</b>
+        <span id="actionText">初始化</span>
+      </div>
+      <div class="card">
+        <b>递归调用栈</b>
+        <span id="stackText">-</span>
+      </div>
+      <div class="card">
+        <b>输出序列</b>
+        <span id="outputText">-</span>
+      </div>
+    </div>
+
+    <div class="layout">
+      <section class="panel">
+        <div id="explain" class="explain"></div>
+
+        <div class="legend">
+          <span class="tag"><span class="box b-current"></span>当前正在处理的结点</span>
+          <span class="tag"><span class="box b-stack"></span>递归栈中的祖先结点</span>
+          <span class="tag"><span class="box b-visited"></span>已经输出过的结点</span>
+          <span class="tag"><span class="box b-edge"></span>本步递归走向的边</span>
+        </div>
+
+        <div class="tree-wrap">
+          <svg viewBox="0 0 760 420" aria-label="二叉树示意图">
+            <line id="edge-A-B" class="edge" x1="380" y1="70" x2="220" y2="150"></line>
+            <line id="edge-A-C" class="edge" x1="380" y1="70" x2="540" y2="150"></line>
+            <line id="edge-B-D" class="edge" x1="220" y1="150" x2="140" y2="250"></line>
+            <line id="edge-B-E" class="edge" x1="220" y1="150" x2="300" y2="250"></line>
+            <line id="edge-C-F" class="edge" x1="540" y1="150" x2="460" y2="250"></line>
+            <line id="edge-C-G" class="edge" x1="540" y1="150" x2="620" y2="250"></line>
+
+            <g id="node-A" class="node">
+              <circle class="node-circle" cx="380" cy="70" r="34"></circle>
+              <text class="node-label" x="380" y="70">A</text>
+            </g>
+            <g id="node-B" class="node">
+              <circle class="node-circle" cx="220" cy="150" r="34"></circle>
+              <text class="node-label" x="220" y="150">B</text>
+            </g>
+            <g id="node-C" class="node">
+              <circle class="node-circle" cx="540" cy="150" r="34"></circle>
+              <text class="node-label" x="540" y="150">C</text>
+            </g>
+            <g id="node-D" class="node">
+              <circle class="node-circle" cx="140" cy="250" r="34"></circle>
+              <text class="node-label" x="140" y="250">D</text>
+            </g>
+            <g id="node-E" class="node">
+              <circle class="node-circle" cx="300" cy="250" r="34"></circle>
+              <text class="node-label" x="300" y="250">E</text>
+            </g>
+            <g id="node-F" class="node">
+              <circle class="node-circle" cx="460" cy="250" r="34"></circle>
+              <text class="node-label" x="460" y="250">F</text>
+            </g>
+            <g id="node-G" class="node">
+              <circle class="node-circle" cx="620" cy="250" r="34"></circle>
+              <text class="node-label" x="620" y="250">G</text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="two-col">
+          <div>
+            <h2>当前输出序列</h2>
+            <div id="outputView" class="output"></div>
+          </div>
+          <div>
+            <h2>当前递归路径</h2>
+            <div id="stackView" class="stack"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>递归代码</h2>
+        <div id="codeView" class="code"></div>
+
+        <h2>步骤记录</h2>
+        <div id="history" class="history"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const TREE = {
+      id: "A",
+      left: {
+        id: "B",
+        left: { id: "D", left: null, right: null },
+        right: { id: "E", left: null, right: null }
+      },
+      right: {
+        id: "C",
+        left: { id: "F", left: null, right: null },
+        right: { id: "G", left: null, right: null }
+      }
+    };
+
+    const MODE_META = {
+      pre: {
+        title: "先序 DLR",
+        rootLine: 3,
+        visitLabel: "先访问根，再左，再右",
+        code: [
+          "void preorder(BiTree T) {",
+          "    if (T == NULL) return;",
+          "    visit(T);",
+          "    preorder(T->lchild);",
+          "    preorder(T->rchild);",
+          "}"
+        ]
+      },
+      in: {
+        title: "中序 LDR",
+        rootLine: 4,
+        visitLabel: "先左，再访问根，再右",
+        code: [
+          "void inorder(BiTree T) {",
+          "    if (T == NULL) return;",
+          "    inorder(T->lchild);",
+          "    visit(T);",
+          "    inorder(T->rchild);",
+          "}"
+        ]
+      },
+      post: {
+        title: "后序 LRD",
+        rootLine: 5,
+        visitLabel: "先左，再右，最后访问根",
+        code: [
+          "void postorder(BiTree T) {",
+          "    if (T == NULL) return;",
+          "    postorder(T->lchild);",
+          "    postorder(T->rchild);",
+          "    visit(T);",
+          "}"
+        ]
+      }
+    };
+
+    const modeSelect = document.getElementById("modeSelect");
+    const buildBtn = document.getElementById("buildBtn");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const autoBtn = document.getElementById("autoBtn");
+    const modeText = document.getElementById("modeText");
+    const currentText = document.getElementById("currentText");
+    const actionText = document.getElementById("actionText");
+    const stackText = document.getElementById("stackText");
+    const outputText = document.getElementById("outputText");
+    const explain = document.getElementById("explain");
+    const outputView = document.getElementById("outputView");
+    const stackView = document.getElementById("stackView");
+    const codeView = document.getElementById("codeView");
+    const history = document.getElementById("history");
+
+    let frames = [];
+    let cursor = 0;
+    let timer = null;
+
+    function cloneFrameState(state) {
+      return JSON.parse(JSON.stringify(state));
+    }
+
+    function pushFrame(state, extra) {
+      frames.push({
+        state: cloneFrameState(state),
+        ...extra
+      });
+    }
+
+    function makeInitialState() {
+      return {
+        visited: [],
+        stack: [],
+        history: []
+      };
+    }
+
+    function edgeId(parent, child) {
+      return `edge-${parent}-${child}`;
+    }
+
+    function generateFrames(mode) {
+      const meta = MODE_META[mode];
+      frames = [];
+      const state = makeInitialState();
+
+      pushFrame(state, {
+        mode,
+        current: null,
+        action: "初始化",
+        line: 1,
+        activeEdge: null,
+        message: `准备开始 ${meta.title}。它的核心规则是：${meta.visitLabel}。`
+      });
+
+      function walk(node, path) {
+        if (!node) return;
+
+        state.stack = [...path, node.id];
+        pushFrame(state, {
+          mode,
+          current: node.id,
+          action: "进入结点",
+          line: 2,
+          activeEdge: path.length ? edgeId(path[path.length - 1], node.id) : null,
+          message: `递归进入结点 ${node.id}。现在调用栈是 ${state.stack.join(" → ")}。`
+        });
+
+        if (mode === "pre") {
+          state.visited.push(node.id);
+          state.history.push(`访问 ${node.id}（先序：根最先访问）`);
+          pushFrame(state, {
+            mode,
+            current: node.id,
+            action: "访问根",
+            line: 3,
+            activeEdge: path.length ? edgeId(path[path.length - 1], node.id) : null,
+            message: `先序遍历在刚到结点 ${node.id} 时立刻访问它，所以输出序列新增 ${node.id}。`
+          });
+        }
+
+        if (node.left) {
+          pushFrame(state, {
+            mode,
+            current: node.id,
+            action: "准备进左子树",
+            line: mode === "pre" ? 4 : 3,
+            activeEdge: edgeId(node.id, node.left.id),
+            message: `从结点 ${node.id} 沿左边递归，去处理左子树 ${node.left.id}。`
+          });
+          walk(node.left, [...path, node.id]);
+          state.stack = [...path, node.id];
+          pushFrame(state, {
+            mode,
+            current: node.id,
+            action: "左子树返回",
+            line: mode === "pre" ? 4 : 3,
+            activeEdge: edgeId(node.id, node.left.id),
+            message: `结点 ${node.id} 的左子树已经处理完，递归回到了 ${node.id}。`
+          });
+        }
+
+        if (mode === "in") {
+          state.visited.push(node.id);
+          state.history.push(`访问 ${node.id}（中序：左边处理完后访问根）`);
+          pushFrame(state, {
+            mode,
+            current: node.id,
+            action: "访问根",
+            line: 4,
+            activeEdge: null,
+            message: `中序遍历规定：先左、再根、再右。所以结点 ${node.id} 要等左子树处理完以后，现在才访问。`
+          });
+        }
+
+        if (node.right) {
+          pushFrame(state, {
+            mode,
+            current: node.id,
+            action: "准备进右子树",
+            line: mode === "post" ? 4 : 5,
+            activeEdge: edgeId(node.id, node.right.id),
+            message: `从结点 ${node.id} 沿右边递归，去处理右子树 ${node.right.id}。`
+          });
+          walk(node.right, [...path, node.id]);
+          state.stack = [...path, node.id];
+          pushFrame(state, {
+            mode,
+            current: node.id,
+            action: "右子树返回",
+            line: mode === "post" ? 4 : 5,
+            activeEdge: edgeId(node.id, node.right.id),
+            message: `结点 ${node.id} 的右子树已经处理完，递归回到了 ${node.id}。`
+          });
+        }
+
+        if (mode === "post") {
+          state.visited.push(node.id);
+          state.history.push(`访问 ${node.id}（后序：左右都处理完后访问根）`);
+          pushFrame(state, {
+            mode,
+            current: node.id,
+            action: "访问根",
+            line: 5,
+            activeEdge: null,
+            message: `后序遍历规定：左、右、根。所以结点 ${node.id} 要等左右子树都处理完以后，现在才访问。`
+          });
+        }
+
+        state.stack = path.slice();
+        pushFrame(state, {
+          mode,
+          current: node.id,
+          action: "返回上一层",
+          line: 2,
+          activeEdge: path.length ? edgeId(path[path.length - 1], node.id) : null,
+          message: `结点 ${node.id} 的递归处理已经完成，开始返回上一层。`
+        });
+      }
+
+      walk(TREE, []);
+
+      pushFrame(state, {
+        mode,
+        current: null,
+        action: "完成",
+        line: null,
+        activeEdge: null,
+        message: `${meta.title} 完成。最终输出序列是：${state.visited.join(" ")}。`
+      });
+    }
+
+    function buildCode(mode) {
+      const meta = MODE_META[mode];
+      codeView.innerHTML = "";
+      meta.code.forEach((line, idx) => {
+        const row = document.createElement("div");
+        row.className = "code-line";
+        row.dataset.line = String(idx + 1);
+        row.innerHTML = `<div class="line-no">${idx + 1}</div><div>${line}</div>`;
+        codeView.appendChild(row);
+      });
+    }
+
+    function renderFrame() {
+      const frame = frames[cursor];
+      const meta = MODE_META[frame.mode];
+
+      modeText.textContent = meta.title;
+      currentText.textContent = frame.current ?? "-";
+      actionText.textContent = frame.action;
+      stackText.textContent = frame.state.stack.length ? frame.state.stack.join(" → ") : "-";
+      outputText.textContent = frame.state.visited.length ? frame.state.visited.join(" ") : "-";
+      explain.innerHTML = frame.message;
+
+      document.querySelectorAll(".node").forEach(node => {
+        node.classList.remove("group-current", "group-stack", "group-visited");
+      });
+      document.querySelectorAll(".edge").forEach(edge => {
+        edge.classList.remove("active");
+      });
+
+      frame.state.visited.forEach(id => {
+        document.getElementById(`node-${id}`)?.classList.add("group-visited");
+      });
+
+      frame.state.stack.forEach(id => {
+        document.getElementById(`node-${id}`)?.classList.add("group-stack");
+      });
+
+      if (frame.current) {
+        const node = document.getElementById(`node-${frame.current}`);
+        if (node) {
+          node.classList.remove("group-stack");
+          node.classList.add("group-current");
+        }
+      }
+
+      if (frame.activeEdge) {
+        document.getElementById(frame.activeEdge)?.classList.add("active");
+      }
+
+      outputView.innerHTML = "";
+      if (frame.state.visited.length === 0) {
+        const empty = document.createElement("div");
+        empty.style.color = "var(--muted)";
+        empty.textContent = "还没有输出任何结点";
+        outputView.appendChild(empty);
+      } else {
+        frame.state.visited.forEach(v => {
+          const pill = document.createElement("div");
+          pill.className = "pill";
+          pill.textContent = v;
+          outputView.appendChild(pill);
+        });
+      }
+
+      stackView.innerHTML = "";
+      if (frame.state.stack.length === 0) {
+        const empty = document.createElement("div");
+        empty.style.color = "var(--muted)";
+        empty.textContent = "当前没有未返回的递归调用";
+        stackView.appendChild(empty);
+      } else {
+        frame.state.stack.forEach(v => {
+          const item = document.createElement("div");
+          item.className = "stack-item";
+          item.textContent = v;
+          stackView.appendChild(item);
+        });
+      }
+
+      document.querySelectorAll(".code-line").forEach(el => {
+        el.classList.toggle("active", Number(el.dataset.line) === frame.line);
+      });
+
+      history.innerHTML = frames
+        .slice(0, cursor + 1)
+        .map((f, idx) => `${idx + 1}. ${f.message.replace(/<[^>]+>/g, "")}`)
+        .join("<br>");
+
+      prevBtn.disabled = cursor === 0;
+      nextBtn.disabled = cursor === frames.length - 1;
+    }
+
+    function rebuild() {
+      const mode = modeSelect.value;
+      stopAuto();
+      buildCode(mode);
+      generateFrames(mode);
+      cursor = 0;
+      renderFrame();
+    }
+
+    function stopAuto() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+      autoBtn.textContent = "自动播放";
+    }
+
+    buildBtn.addEventListener("click", rebuild);
+    modeSelect.addEventListener("change", rebuild);
+    prevBtn.addEventListener("click", () => {
+      if (cursor > 0) {
+        cursor -= 1;
+        renderFrame();
+      }
+    });
+    nextBtn.addEventListener("click", () => {
+      if (cursor < frames.length - 1) {
+        cursor += 1;
+        renderFrame();
+      }
+    });
+    autoBtn.addEventListener("click", () => {
+      if (timer) {
+        stopAuto();
+        return;
+      }
+      autoBtn.textContent = "暂停";
+      timer = setInterval(() => {
+        if (cursor >= frames.length - 1) {
+          stopAuto();
+        } else {
+          cursor += 1;
+          renderFrame();
+        }
+      }, 950);
+    });
+
+    rebuild();
+  </script>
+</body>
+</html>

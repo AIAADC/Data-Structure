@@ -1,0 +1,878 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>图的深度优先遍历可视化</title>
+  <style>
+    :root {
+      --bg: #f4eee6;
+      --paper: rgba(255, 250, 244, .96);
+      --paper-strong: #fffdfa;
+      --line: #d9cab9;
+      --ink: #201b16;
+      --muted: #6d645c;
+      --blue: #2563eb;
+      --blue-soft: #dbeafe;
+      --green: #15803d;
+      --green-soft: #dcfce7;
+      --amber: #d97706;
+      --amber-soft: #fff3d0;
+      --violet: #7c3aed;
+      --violet-soft: #ede9fe;
+      --red: #dc2626;
+      --red-soft: #fee2e2;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at top left, #fff7ed 0, transparent 30%),
+        radial-gradient(circle at bottom right, #dbeafe 0, transparent 25%),
+        var(--bg);
+      color: var(--ink);
+      font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+    }
+
+    main {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: 34px;
+      font-weight: 900;
+    }
+
+    .lead {
+      color: var(--muted);
+      font-size: 17px;
+      line-height: 1.85;
+      margin-bottom: 18px;
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: auto auto auto auto auto 220px 1fr;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    button,
+    select {
+      height: 44px;
+      border-radius: 10px;
+      font-size: 16px;
+    }
+
+    button {
+      border: 0;
+      background: var(--ink);
+      color: #fff;
+      padding: 0 16px;
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    button.secondary {
+      background: #76695e;
+    }
+
+    select {
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 0 12px;
+      color: var(--ink);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--blue);
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .card,
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--paper);
+      backdrop-filter: blur(4px);
+    }
+
+    .card {
+      min-height: 100px;
+      padding: 14px 16px;
+    }
+
+    .card b {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+
+    .card span {
+      display: block;
+      font-size: 24px;
+      line-height: 1.25;
+      font-weight: 900;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.28fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      padding: 18px;
+    }
+
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 22px;
+    }
+
+    .explain {
+      border-left: 5px solid var(--blue);
+      background: var(--paper-strong);
+      border-radius: 10px;
+      padding: 16px 18px;
+      line-height: 1.85;
+      font-size: 18px;
+      min-height: 188px;
+      margin-bottom: 16px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .box {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+    }
+
+    .b-current { background: var(--amber-soft); }
+    .b-stack { background: var(--violet-soft); }
+    .b-visited { background: var(--green-soft); }
+    .b-edge { background: var(--blue-soft); }
+    .b-back { background: var(--red-soft); }
+
+    .graph-wrap {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: linear-gradient(180deg, #fff 0%, #fff9f4 100%);
+      padding: 14px;
+      margin-bottom: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .edge {
+      stroke: #b3a291;
+      stroke-width: 3.2;
+      stroke-linecap: round;
+      transition: .25s ease;
+    }
+
+    .edge.active {
+      stroke: var(--blue);
+      stroke-width: 5;
+    }
+
+    .edge.backtrack {
+      stroke: var(--red);
+      stroke-width: 4.6;
+      stroke-dasharray: 10 10;
+    }
+
+    .node-circle {
+      fill: #fff;
+      stroke: #8f8476;
+      stroke-width: 2.8;
+      transition: .25s ease;
+    }
+
+    .node-label {
+      text-anchor: middle;
+      dominant-baseline: middle;
+      font-size: 23px;
+      font-weight: 900;
+      fill: var(--ink);
+      user-select: none;
+    }
+
+    .node.visited .node-circle {
+      fill: var(--green-soft);
+      stroke: var(--green);
+    }
+
+    .node.stack .node-circle {
+      fill: var(--violet-soft);
+      stroke: var(--violet);
+    }
+
+    .node.current .node-circle {
+      fill: var(--amber-soft);
+      stroke: var(--amber);
+      stroke-width: 5;
+    }
+
+    .travel-dot {
+      fill: var(--blue);
+      stroke: #fff;
+      stroke-width: 2;
+      filter: drop-shadow(0 0 8px rgba(37, 99, 235, .35));
+      transition: opacity .2s ease;
+    }
+
+    .hint-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .note {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--paper-strong);
+      padding: 14px 16px;
+      line-height: 1.8;
+    }
+
+    .note b {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 10px;
+      min-height: 290px;
+      padding-top: 8px;
+    }
+
+    .stack-item,
+    .stack-slot {
+      min-height: 48px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      transition: transform .35s ease, opacity .35s ease, background-color .35s ease;
+    }
+
+    .stack-item {
+      border: 1px solid #c4b5fd;
+      background: var(--violet-soft);
+      color: #5b21b6;
+    }
+
+    .stack-item.top {
+      background: #ddd6fe;
+      border-color: #8b5cf6;
+      box-shadow: 0 10px 20px rgba(124, 58, 237, .16);
+      transform: translateY(-4px);
+    }
+
+    .stack-slot {
+      border: 2px dashed var(--line);
+      background: rgba(255,255,255,.58);
+      color: #b1a493;
+    }
+
+    .output {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      min-height: 52px;
+    }
+
+    .chip {
+      min-width: 50px;
+      height: 50px;
+      border-radius: 12px;
+      background: var(--green-soft);
+      border: 1px solid #86efac;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      font-weight: 900;
+      color: #166534;
+      animation: popIn .35s ease;
+    }
+
+    .code {
+      margin-top: 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #171311;
+      color: #f8f3ec;
+      overflow: hidden;
+    }
+
+    .code-header {
+      padding: 12px 14px;
+      background: #221c18;
+      color: #d6ccc0;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .code-line {
+      display: grid;
+      grid-template-columns: 42px 1fr;
+      gap: 12px;
+      padding: 8px 14px;
+      border-left: 4px solid transparent;
+      font-size: 15px;
+      line-height: 1.7;
+      transition: .16s ease;
+    }
+
+    .code-line .no {
+      color: #8f8476;
+      text-align: right;
+      user-select: none;
+    }
+
+    .code-line.active {
+      background: rgba(37, 99, 235, .16);
+      border-left-color: var(--blue);
+    }
+
+    .adj-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+    }
+
+    .adj-table th,
+    .adj-table td {
+      border: 1px solid var(--line);
+      padding: 10px 8px;
+      text-align: center;
+      font-size: 15px;
+    }
+
+    .adj-table th {
+      background: #efe3d4;
+      font-weight: 900;
+    }
+
+    .adj-table tr.current td {
+      background: var(--blue-soft);
+    }
+
+    .adj-table tr.done td {
+      background: #f8f3ec;
+      color: #5f554c;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(.84); opacity: .2; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @media (max-width: 1180px) {
+      .summary { grid-template-columns: repeat(3, 1fr); }
+      .layout { grid-template-columns: 1fr; }
+      .toolbar { grid-template-columns: 1fr 1fr 1fr; }
+    }
+
+    @media (max-width: 760px) {
+      main { padding: 16px; }
+      h1 { font-size: 28px; }
+      .summary, .hint-grid { grid-template-columns: 1fr; }
+      .toolbar { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>图的深度优先遍历 DFS 可视化</h1>
+    <div class="lead">
+      这页把你 PPT 里的 DFS 例子做成了连续动画。你会看到：
+      <strong>当前访问点</strong>、<strong>递归调用栈</strong>、<strong>沿边深入</strong>、
+      <strong>无路可走时回退</strong>，以及最终的访问顺序
+      <strong>V1 → V2 → V4 → V8 → V5 → V3 → V6 → V7</strong>。
+      重点不是死记顺序，而是看懂：<strong>为什么先一路钻到底，再一层层回退找下一个没访问过的邻接点。</strong>
+    </div>
+
+    <div class="toolbar">
+      <button id="prevBtn">上一步</button>
+      <button id="playBtn">自动播放</button>
+      <button class="secondary" id="pauseBtn">暂停</button>
+      <button class="secondary" id="nextBtn">下一步</button>
+      <button class="secondary" id="resetBtn">重置</button>
+      <select id="speedSel">
+        <option value="2400">慢速讲解</option>
+        <option value="1600" selected>正常速度</option>
+        <option value="900">快速回放</option>
+      </select>
+      <input id="slider" type="range" min="0" max="0" value="0">
+    </div>
+
+    <div class="summary">
+      <div class="card"><b>当前步骤</b><span id="stepTitle"></span></div>
+      <div class="card"><b>当前访问顶点</b><span id="stepCurrent"></span></div>
+      <div class="card"><b>当前栈顶</b><span id="stepTop"></span></div>
+      <div class="card"><b>动作类型</b><span id="stepAction"></span></div>
+      <div class="card"><b>已访问顶点数</b><span id="stepVisitedCount"></span></div>
+      <div class="card"><b>访问序列</b><span id="stepOrder"></span></div>
+    </div>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>DFS 连续过程</h2>
+        <div class="explain" id="explainBox"></div>
+
+        <div class="legend">
+          <span class="tag"><span class="box b-current"></span>当前正在处理的顶点</span>
+          <span class="tag"><span class="box b-stack"></span>递归栈中的顶点</span>
+          <span class="tag"><span class="box b-visited"></span>已经访问完成或已访问的顶点</span>
+          <span class="tag"><span class="box b-edge"></span>当前沿着它继续深入</span>
+          <span class="tag"><span class="box b-back"></span>当前正在回退</span>
+        </div>
+
+        <div class="graph-wrap">
+          <svg id="graphSvg" viewBox="0 0 900 520" aria-label="DFS 图动画">
+            <path id="edge-1-2" class="edge" d="M439 86 L311 176"></path>
+            <path id="edge-1-3" class="edge" d="M459 86 L586 176"></path>
+            <path id="edge-2-4" class="edge" d="M282 215 L201 306"></path>
+            <path id="edge-2-5" class="edge" d="M312 215 L365 305"></path>
+            <path id="edge-3-6" class="edge" d="M583 215 L501 305"></path>
+            <path id="edge-3-7" class="edge" d="M616 214 L680 306"></path>
+            <path id="edge-4-8" class="edge" d="M213 344 L301 430"></path>
+            <path id="edge-5-8" class="edge" d="M364 344 L322 428"></path>
+            <path id="edge-6-7" class="edge" d="M530 325 L653 325"></path>
+
+            <g id="node-1" class="node">
+              <circle class="node-circle" cx="450" cy="60" r="32"></circle>
+              <text class="node-label" x="450" y="60">V1</text>
+            </g>
+            <g id="node-2" class="node">
+              <circle class="node-circle" cx="290" cy="198" r="32"></circle>
+              <text class="node-label" x="290" y="198">V2</text>
+            </g>
+            <g id="node-3" class="node">
+              <circle class="node-circle" cx="610" cy="198" r="32"></circle>
+              <text class="node-label" x="610" y="198">V3</text>
+            </g>
+            <g id="node-4" class="node">
+              <circle class="node-circle" cx="190" cy="325" r="32"></circle>
+              <text class="node-label" x="190" y="325">V4</text>
+            </g>
+            <g id="node-5" class="node">
+              <circle class="node-circle" cx="380" cy="325" r="32"></circle>
+              <text class="node-label" x="380" y="325">V5</text>
+            </g>
+            <g id="node-6" class="node">
+              <circle class="node-circle" cx="510" cy="325" r="32"></circle>
+              <text class="node-label" x="510" y="325">V6</text>
+            </g>
+            <g id="node-7" class="node">
+              <circle class="node-circle" cx="700" cy="325" r="32"></circle>
+              <text class="node-label" x="700" y="325">V7</text>
+            </g>
+            <g id="node-8" class="node">
+              <circle class="node-circle" cx="315" cy="455" r="32"></circle>
+              <text class="node-label" x="315" y="455">V8</text>
+            </g>
+
+            <circle id="travelDot" class="travel-dot" cx="450" cy="60" r="10"></circle>
+          </svg>
+        </div>
+
+        <div class="hint-grid">
+          <div class="note">
+            <b>这一刻你该盯住什么</b>
+            <div id="focusBox"></div>
+          </div>
+          <div class="note">
+            <b>算法含义</b>
+            <div id="meaningBox"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>状态与代码</h2>
+
+        <div class="hint-grid">
+          <div class="note">
+            <b>递归调用栈</b>
+            <div id="stackBox" class="stack"></div>
+          </div>
+          <div class="note">
+            <b>访问输出序列</b>
+            <div id="outputBox" class="output"></div>
+          </div>
+        </div>
+
+        <div class="code">
+          <div class="code-header">DFS 递归核心代码</div>
+          <div id="codeBox"></div>
+        </div>
+
+        <h2 style="margin-top:16px;">邻接次序</h2>
+        <table class="adj-table">
+          <thead>
+            <tr>
+              <th>顶点</th>
+              <th>按访问时采用的邻接次序</th>
+            </tr>
+          </thead>
+          <tbody id="adjTableBody"></tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const nodes = {
+      1: { label: "V1", x: 450, y: 60, neighbors: [2, 3] },
+      2: { label: "V2", x: 290, y: 198, neighbors: [1, 4, 5] },
+      3: { label: "V3", x: 610, y: 198, neighbors: [1, 6, 7] },
+      4: { label: "V4", x: 190, y: 325, neighbors: [2, 8] },
+      5: { label: "V5", x: 380, y: 325, neighbors: [2, 8] },
+      6: { label: "V6", x: 510, y: 325, neighbors: [3, 7] },
+      7: { label: "V7", x: 700, y: 325, neighbors: [3, 6] },
+      8: { label: "V8", x: 315, y: 455, neighbors: [4, 5] }
+    };
+
+    const codeLines = [
+      "void DFS(Graph G, int v) {",
+      "    visited[v] = true;",
+      "    visit(v);",
+      "    for (每个邻接点 w) {",
+      "        if (!visited[w]) {",
+      "            DFS(G, w);",
+      "        }",
+      "    }",
+      "}"
+    ];
+
+    const steps = [];
+    const visited = new Set();
+    const order = [];
+    const stack = [];
+
+    function addStep(data) {
+      steps.push(JSON.parse(JSON.stringify(data)));
+    }
+
+    function dfs(v, parent = null) {
+      stack.push(v);
+      visited.add(v);
+      order.push(v);
+
+      addStep({
+        title: `访问 ${nodes[v].label}`,
+        action: "访问新顶点",
+        current: v,
+        stack: [...stack],
+        visited: [...visited],
+        order: [...order],
+        focus: `先把 ${nodes[v].label} 标成已访问，并压入递归栈。`,
+        meaning: "DFS 一旦来到一个新顶点，第一件事就是访问它，然后准备从它继续往更深处钻。",
+        explain: `现在来到 <strong>${nodes[v].label}</strong>。DFS 的习惯是：先访问当前顶点，再按邻接次序去找它还没访问过的邻接点。此刻递归栈表示“当前这条还没有回完的路径”。`,
+        edge: parent ? edgeId(parent, v) : null,
+        backtrack: null,
+        code: [1, 2, 3]
+      });
+
+      for (const w of nodes[v].neighbors) {
+        if (!visited.has(w)) {
+          addStep({
+            title: `${nodes[v].label} 深入到 ${nodes[w].label}`,
+            action: "沿边继续深入",
+            current: v,
+            stack: [...stack],
+            visited: [...visited],
+            order: [...order],
+            focus: `${nodes[v].label} 的邻接点 ${nodes[w].label} 还没访问，所以继续递归进入它。`,
+            meaning: "DFS 的“深”就体现在这里：只要发现一个没访问过的邻接点，就立刻顺着它走下去，而不是先看同层其他点。",
+            explain: `从 <strong>${nodes[v].label}</strong> 出发，按邻接次序找到第一个还没访问过的邻接点 <strong>${nodes[w].label}</strong>。DFS 不会先横着扫其他邻居，而是马上顺着这条边往下深入。`,
+            edge: edgeId(v, w),
+            backtrack: null,
+            travel: { from: v, to: w, mode: "forward" },
+            code: [4, 5, 6]
+          });
+          dfs(w, v);
+        }
+      }
+
+      if (parent !== null) {
+        addStep({
+          title: `${nodes[v].label} 回退到 ${nodes[parent].label}`,
+          action: "回退上一层",
+          current: parent,
+          stack: [...stack],
+          visited: [...visited],
+          order: [...order],
+          focus: `${nodes[v].label} 的邻接点都处理完了，所以递归返回到它的上一层 ${nodes[parent].label}。`,
+          meaning: "当一个顶点所有未访问邻接点都处理完，DFS 就会沿原路返回，这就是“深度优先”里回溯的部分。",
+          explain: `<strong>${nodes[v].label}</strong> 已经没有新的邻接点可以继续深入了，所以递归函数结束，程序沿着原来的边返回到 <strong>${nodes[parent].label}</strong>，再去看看还有没有别的没访问过的邻居。`,
+          edge: null,
+          backtrack: edgeId(parent, v),
+          travel: { from: v, to: parent, mode: "back" },
+          code: [4, 7, 8]
+        });
+      } else {
+        addStep({
+          title: "DFS 结束",
+          action: "整张图遍历完成",
+          current: v,
+          stack: [...stack],
+          visited: [...visited],
+          order: [...order],
+          focus: "根顶点这条 DFS 分支也全部回完了，图中所有顶点都已经访问过。",
+          meaning: "如果图连通，那么从一个起点做完 DFS 就能访问所有顶点；若图不连通，还要从其他未访问顶点重新启动。",
+          explain: `以 <strong>${nodes[v].label}</strong> 为起点的 DFS 已经覆盖整张图。因为这个例子是连通图，所以最终访问序列完整得到：<strong>${order.map(x => nodes[x].label).join(" → ")}</strong>。`,
+          edge: null,
+          backtrack: null,
+          code: [9]
+        });
+      }
+
+      stack.pop();
+    }
+
+    function edgeId(a, b) {
+      return a < b ? `${a}-${b}` : `${b}-${a}`;
+    }
+
+    dfs(1, null);
+
+    const slider = document.getElementById("slider");
+    const playBtn = document.getElementById("playBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const speedSel = document.getElementById("speedSel");
+    const travelDot = document.getElementById("travelDot");
+
+    let currentStep = 0;
+    let timer = null;
+    let animFrame = null;
+
+    function renderAdjTable() {
+      document.getElementById("adjTableBody").innerHTML = Object.entries(nodes).map(([id, node]) => {
+        return `<tr><td>${node.label}</td><td>${node.neighbors.map(v => nodes[v].label).join("，")}</td></tr>`;
+      }).join("");
+    }
+
+    function renderCode(activeLines) {
+      const box = document.getElementById("codeBox");
+      box.innerHTML = codeLines.map((line, idx) => {
+        const no = idx + 1;
+        const active = activeLines.includes(no) ? " active" : "";
+        return `<div class="code-line${active}"><div class="no">${no}</div><div>${line}</div></div>`;
+      }).join("");
+    }
+
+    function renderStack(stackList) {
+      const box = document.getElementById("stackBox");
+      const slots = 6;
+      const html = [];
+      for (let i = 0; i < stackList.length; i++) {
+        const v = stackList[i];
+        const top = i === stackList.length - 1 ? " top" : "";
+        html.push(`<div class="stack-item${top}">${nodes[v].label}</div>`);
+      }
+      for (let i = stackList.length; i < slots; i++) {
+        html.push(`<div class="stack-slot">空</div>`);
+      }
+      box.innerHTML = html.join("");
+    }
+
+    function renderOutput(orderList) {
+      const box = document.getElementById("outputBox");
+      box.innerHTML = orderList.map(v => `<span class="chip">${nodes[v].label}</span>`).join("") || `<div style="color:var(--muted);line-height:1.8;">还没有访问任何顶点。</div>`;
+    }
+
+    function setNodeState(step) {
+      Object.keys(nodes).forEach(id => {
+        const group = document.getElementById(`node-${id}`);
+        group.classList.remove("visited", "stack", "current");
+        const vid = Number(id);
+        if (step.visited.includes(vid)) group.classList.add("visited");
+        if (step.stack.includes(vid)) group.classList.add("stack");
+        if (step.current === vid) group.classList.add("current");
+      });
+    }
+
+    function setEdgeState(step) {
+      [
+        "1-2","1-3","2-4","2-5","3-6","3-7","4-8","5-8","6-7"
+      ].forEach(id => {
+        const el = document.getElementById(`edge-${id}`);
+        el.classList.remove("active", "backtrack");
+      });
+      if (step.edge) {
+        document.getElementById(`edge-${step.edge}`).classList.add("active");
+      }
+      if (step.backtrack) {
+        document.getElementById(`edge-${step.backtrack}`).classList.add("backtrack");
+      }
+    }
+
+    function moveDot(fromId, toId, mode, duration) {
+      cancelAnimationFrame(animFrame);
+      const from = nodes[fromId];
+      const to = nodes[toId];
+      const start = performance.now();
+      travelDot.style.opacity = "1";
+      travelDot.setAttribute("fill", mode === "back" ? "#dc2626" : "#2563eb");
+
+      function tick(now) {
+        const t = Math.min(1, (now - start) / duration);
+        const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        const x = from.x + (to.x - from.x) * eased;
+        const y = from.y + (to.y - from.y) * eased;
+        travelDot.setAttribute("cx", x);
+        travelDot.setAttribute("cy", y);
+        if (t < 1) {
+          animFrame = requestAnimationFrame(tick);
+        }
+      }
+      animFrame = requestAnimationFrame(tick);
+    }
+
+    function placeDotOnNode(v) {
+      cancelAnimationFrame(animFrame);
+      const node = nodes[v];
+      travelDot.setAttribute("cx", node.x);
+      travelDot.setAttribute("cy", node.y);
+      travelDot.setAttribute("fill", "#2563eb");
+      travelDot.style.opacity = "1";
+    }
+
+    function renderStep(index) {
+      currentStep = index;
+      slider.value = index;
+      const step = steps[index];
+
+      document.getElementById("stepTitle").textContent = `${index + 1} / ${steps.length} · ${step.title}`;
+      document.getElementById("stepCurrent").textContent = step.current ? nodes[step.current].label : "—";
+      document.getElementById("stepTop").textContent = step.stack.length ? nodes[step.stack[step.stack.length - 1]].label : "栈空";
+      document.getElementById("stepAction").textContent = step.action;
+      document.getElementById("stepVisitedCount").textContent = `${step.visited.length} 个`;
+      document.getElementById("stepOrder").textContent = step.order.map(v => nodes[v].label).join(" → ");
+      document.getElementById("explainBox").innerHTML = step.explain;
+      document.getElementById("focusBox").textContent = step.focus;
+      document.getElementById("meaningBox").textContent = step.meaning;
+
+      renderCode(step.code);
+      renderStack(step.stack);
+      renderOutput(step.order);
+      setNodeState(step);
+      setEdgeState(step);
+
+      if (step.travel) {
+        moveDot(step.travel.from, step.travel.to, step.travel.mode, Math.max(420, Number(speedSel.value) * 0.45));
+      } else if (step.current) {
+        placeDotOnNode(step.current);
+      }
+
+      highlightAdjTable(step.current, step.visited);
+    }
+
+    function highlightAdjTable(current, visitedList) {
+      const body = document.getElementById("adjTableBody");
+      const ids = Object.keys(nodes).map(Number);
+      body.innerHTML = ids.map(id => {
+        let cls = "";
+        if (id === current) cls = "current";
+        else if (visitedList.includes(id)) cls = "done";
+        return `<tr class="${cls}"><td>${nodes[id].label}</td><td>${nodes[id].neighbors.map(v => nodes[v].label).join("，")}</td></tr>`;
+      }).join("");
+    }
+
+    function stopPlay() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    }
+
+    function play() {
+      stopPlay();
+      timer = setInterval(() => {
+        if (currentStep >= steps.length - 1) {
+          stopPlay();
+          return;
+        }
+        renderStep(currentStep + 1);
+      }, Number(speedSel.value));
+    }
+
+    prevBtn.addEventListener("click", () => {
+      stopPlay();
+      renderStep(Math.max(0, currentStep - 1));
+    });
+    nextBtn.addEventListener("click", () => {
+      stopPlay();
+      renderStep(Math.min(steps.length - 1, currentStep + 1));
+    });
+    resetBtn.addEventListener("click", () => {
+      stopPlay();
+      renderStep(0);
+    });
+    playBtn.addEventListener("click", play);
+    pauseBtn.addEventListener("click", stopPlay);
+    speedSel.addEventListener("change", () => {
+      if (timer) play();
+    });
+    slider.max = steps.length - 1;
+    slider.addEventListener("input", e => {
+      stopPlay();
+      renderStep(Number(e.target.value));
+    });
+
+    renderAdjTable();
+    renderStep(0);
+  </script>
+</body>
+</html>

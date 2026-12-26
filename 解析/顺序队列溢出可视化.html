@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>顺序队列溢出问题可视化</title>
+  <style>
+    :root {
+      --bg: #f7f0e5;
+      --ink: #211b16;
+      --muted: #70675f;
+      --paper: #fffaf1;
+      --line: #d7c7b3;
+      --blue: #2563eb;
+      --red: #dc2626;
+      --green: #15803d;
+      --amber: #b45309;
+      --empty: #f8ead1;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+    }
+
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 28px;
+    }
+
+    h1 {
+      margin: 0 0 16px;
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 6px;
+      background: var(--ink);
+      color: white;
+      height: 42px;
+      padding: 0 16px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #76695d;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 18px;
+    }
+
+    h2 {
+      margin: 0 0 10px;
+      font-size: 22px;
+    }
+
+    .desc {
+      min-height: 78px;
+      color: var(--muted);
+      line-height: 1.6;
+      margin-bottom: 14px;
+    }
+
+    .array {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(50px, 1fr));
+      gap: 8px;
+      margin: 22px 0 12px;
+    }
+
+    .slot {
+      position: relative;
+      height: 76px;
+      border: 2px solid var(--line);
+      border-radius: 8px;
+      background: var(--empty);
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      font-weight: 800;
+      transition: .25s ease;
+    }
+
+    .slot.used {
+      background: #dbeafe;
+      border-color: #93c5fd;
+      color: var(--blue);
+    }
+
+    .slot.reused {
+      background: #dcfce7;
+      border-color: #86efac;
+      color: var(--green);
+    }
+
+    .index {
+      position: absolute;
+      top: -20px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .marker-row {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(50px, 1fr));
+      gap: 8px;
+      min-height: 60px;
+    }
+
+    .marker {
+      min-height: 54px;
+      text-align: center;
+      font-weight: 800;
+      line-height: 1.4;
+      font-size: 15px;
+    }
+
+    .front {
+      color: var(--green);
+    }
+
+    .rear {
+      color: var(--red);
+    }
+
+    .outside {
+      margin-top: 8px;
+      min-height: 34px;
+      color: var(--red);
+      font-weight: 800;
+    }
+
+    .state {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .stat {
+      border: 1px solid var(--line);
+      background: white;
+      border-radius: 6px;
+      padding: 10px;
+      min-height: 70px;
+    }
+
+    .stat b {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+
+    .stat span {
+      font-size: 22px;
+      font-weight: 800;
+    }
+
+    .explain {
+      grid-column: 1 / -1;
+      border-left: 5px solid var(--blue);
+      background: white;
+      border-radius: 6px;
+      padding: 14px 16px;
+      font-size: 18px;
+      line-height: 1.7;
+      min-height: 126px;
+    }
+
+    .warning {
+      color: var(--red);
+      font-weight: 800;
+    }
+
+    .ok {
+      color: var(--green);
+      font-weight: 800;
+    }
+
+    @media (max-width: 860px) {
+      main {
+        padding: 18px;
+      }
+
+      .layout,
+      .state {
+        grid-template-columns: 1fr;
+      }
+
+      .array,
+      .marker-row {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>顺序队列的真假溢出与循环队列</h1>
+
+    <div class="toolbar">
+      <button id="resetBtn">重置</button>
+      <button id="nextBtn">下一步</button>
+      <button id="autoBtn" class="secondary">自动播放</button>
+    </div>
+
+    <section class="panel">
+      <div class="state">
+        <div class="stat">
+          <b>当前操作</b>
+          <span id="opNow">-</span>
+        </div>
+        <div class="stat">
+          <b>数组容量 M</b>
+          <span>6</span>
+        </div>
+        <div class="stat">
+          <b>演示重点</b>
+          <span id="focus">假溢出</span>
+        </div>
+        <div id="explain" class="explain"></div>
+      </div>
+    </section>
+
+    <div class="layout" style="margin-top:18px;">
+      <section class="panel">
+        <h2>普通顺序队列</h2>
+        <div class="desc">
+          front 和 rear 只向右移动。rear 到达 M 后，即使数组前面有空位，也无法继续入队，所以会出现假溢出。
+        </div>
+        <div id="linearArray" class="array"></div>
+        <div id="linearMarkers" class="marker-row"></div>
+        <div id="linearOutside" class="outside"></div>
+      </section>
+
+      <section class="panel">
+        <h2>循环队列</h2>
+        <div class="desc">
+          把数组想象成环。rear 到末尾后通过取模回到 0，能重复利用已经出队留下的空间。
+        </div>
+        <div id="circleArray" class="array"></div>
+        <div id="circleMarkers" class="marker-row"></div>
+        <div id="circleOutside" class="outside"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const M = 6;
+    const operations = [
+      { type: "enqueue", value: "A" },
+      { type: "enqueue", value: "B" },
+      { type: "enqueue", value: "C" },
+      { type: "enqueue", value: "D" },
+      { type: "enqueue", value: "E" },
+      { type: "enqueue", value: "F" },
+      { type: "dequeue" },
+      { type: "dequeue" },
+      { type: "enqueue", value: "G" },
+      { type: "enqueue", value: "H" }
+    ];
+
+    const opNow = document.getElementById("opNow");
+    const focus = document.getElementById("focus");
+    const explain = document.getElementById("explain");
+    const resetBtn = document.getElementById("resetBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const autoBtn = document.getElementById("autoBtn");
+    const linearArray = document.getElementById("linearArray");
+    const circleArray = document.getElementById("circleArray");
+    const linearMarkers = document.getElementById("linearMarkers");
+    const circleMarkers = document.getElementById("circleMarkers");
+    const linearOutside = document.getElementById("linearOutside");
+    const circleOutside = document.getElementById("circleOutside");
+
+    let stepIndex;
+    let linear;
+    let circle;
+    let timer = null;
+
+    function freshState() {
+      return {
+        data: Array(M).fill(""),
+        front: 0,
+        rear: 0,
+        count: 0,
+        overflow: "",
+        lastReused: -1
+      };
+    }
+
+    function reset() {
+      stepIndex = 0;
+      linear = freshState();
+      circle = freshState();
+      stopAuto();
+      render("初始状态：front = rear = 0，队列为空。普通顺序队列和循环队列一开始完全一样。", "-");
+    }
+
+    function linearEnqueue(value) {
+      linear.lastReused = -1;
+      if (linear.rear >= M) {
+        linear.overflow = linear.front === 0 ? "真溢出" : "假溢出";
+        return `${value} 入队失败：rear = M。${linear.front === 0 ? "此时 front = 0，数组真的满了，是真溢出。" : "但 front != 0，前面明明有空位，所以是假溢出。"}`;
+      }
+      linear.data[linear.rear] = value;
+      linear.rear += 1;
+      linear.count += 1;
+      return `${value} 入队：放到 rear 原来指向的位置，然后 rear++。`;
+    }
+
+    function linearDequeue() {
+      linear.lastReused = -1;
+      if (linear.front === linear.rear) {
+        return "普通顺序队列为空，不能出队。";
+      }
+      const value = linear.data[linear.front];
+      linear.data[linear.front] = "";
+      linear.front += 1;
+      linear.count -= 1;
+      return `${value} 出队：front 指向队头，删除后 front++。注意：数组前面的格子空出来了，但 rear 不会回头。`;
+    }
+
+    function circleEnqueue(value) {
+      circle.lastReused = -1;
+      const nextRear = (circle.rear + 1) % M;
+      if (nextRear === circle.front) {
+        circle.overflow = "队满";
+        return `循环队列 ${value} 入队失败：(rear + 1) % M == front，队满。`;
+      }
+      const reused = circle.rear < circle.front || (circle.rear === 0 && circle.count > 0);
+      circle.data[circle.rear] = value;
+      circle.lastReused = reused ? circle.rear : -1;
+      circle.rear = nextRear;
+      circle.count += 1;
+      return `${value} 入队：放到 rear 位置，然后 rear = (rear + 1) % M。${reused ? "这里 rear 绕回了前面，复用了出队留下的空位。" : ""}`;
+    }
+
+    function circleDequeue() {
+      circle.lastReused = -1;
+      if (circle.front === circle.rear) {
+        return "循环队列为空，不能出队。";
+      }
+      const value = circle.data[circle.front];
+      circle.data[circle.front] = "";
+      circle.front = (circle.front + 1) % M;
+      circle.count -= 1;
+      return `${value} 出队：front = (front + 1) % M。front 也按环形方式前进。`;
+    }
+
+    function nextStep() {
+      if (stepIndex >= operations.length) return;
+      const op = operations[stepIndex];
+      let leftText;
+      let rightText;
+
+      if (op.type === "enqueue") {
+        leftText = linearEnqueue(op.value);
+        rightText = circleEnqueue(op.value);
+        opNow.textContent = `${op.value} 入队`;
+      } else {
+        leftText = linearDequeue();
+        rightText = circleDequeue();
+        opNow.textContent = "出队";
+      }
+
+      stepIndex += 1;
+      const message = `第 ${stepIndex} 步：${opNow.textContent}。\n\n普通顺序队列：${leftText}\n\n循环队列：${rightText}`;
+      const focusText = linear.overflow || (circle.lastReused >= 0 ? "复用空间" : "指针移动");
+      render(message, focusText);
+    }
+
+    function render(message, focusText) {
+      focus.textContent = focusText;
+      explain.innerHTML = message
+        .replace(/\n\n/g, "<br><br>")
+        .replace(/假溢出/g, '<span class="warning">假溢出</span>')
+        .replace(/真溢出/g, '<span class="warning">真溢出</span>')
+        .replace(/复用了出队留下的空位/g, '<span class="ok">复用了出队留下的空位</span>');
+
+      renderQueue(linear, linearArray, linearMarkers, linearOutside, false);
+      renderQueue(circle, circleArray, circleMarkers, circleOutside, true);
+      nextBtn.disabled = stepIndex >= operations.length;
+    }
+
+    function renderQueue(q, arrayNode, markerNode, outsideNode, circular) {
+      arrayNode.innerHTML = "";
+      markerNode.innerHTML = "";
+      outsideNode.textContent = "";
+
+      q.data.forEach((value, i) => {
+        const slot = document.createElement("div");
+        slot.className = "slot";
+        if (value) slot.classList.add("used");
+        if (i === q.lastReused) slot.classList.add("reused");
+        slot.innerHTML = `<span class="index">${i}</span>${value || "空"}`;
+        arrayNode.appendChild(slot);
+      });
+
+      for (let i = 0; i < M; ++i) {
+        const marker = document.createElement("div");
+        marker.className = "marker";
+        let text = "";
+        if (q.front === i) text += '<div class="front">front↑</div>';
+        if (q.rear === i) text += '<div class="rear">rear↑</div>';
+        marker.innerHTML = text;
+        markerNode.appendChild(marker);
+      }
+
+      if (!circular && q.rear >= M) {
+        outsideNode.textContent = `rear = ${q.rear}，已经越过数组末尾`;
+      } else if (circular) {
+        outsideNode.textContent = `front = ${q.front}, rear = ${q.rear}, 长度 = ${(q.rear - q.front + M) % M}`;
+      } else {
+        outsideNode.textContent = `front = ${q.front}, rear = ${q.rear}, 当前元素个数 = ${q.count}`;
+      }
+    }
+
+    function stopAuto() {
+      if (timer) clearInterval(timer);
+      timer = null;
+      autoBtn.textContent = "自动播放";
+    }
+
+    resetBtn.addEventListener("click", reset);
+    nextBtn.addEventListener("click", nextStep);
+    autoBtn.addEventListener("click", () => {
+      if (timer) {
+        stopAuto();
+      } else {
+        autoBtn.textContent = "暂停";
+        timer = setInterval(() => {
+          if (stepIndex >= operations.length) {
+            stopAuto();
+          } else {
+            nextStep();
+          }
+        }, 1000);
+      }
+    });
+
+    reset();
+  </script>
+</body>
+</html>
